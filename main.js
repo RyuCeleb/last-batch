@@ -327,7 +327,7 @@ function levels() {
 }
 function bindOpt() {
   const put = () => store.set(OPT, JSON.stringify(opt)); opt.q ??= matchMedia('(pointer: coarse)').matches ? 1.25 : 1.6; $('oVol').value = opt.vol; $('oExp').value = opt.exp; $('oSens').value = opt.sens; $('oQ').value = opt.q; $('oBolt').checked = opt.bolt; $('oBlur').checked = opt.blur; $('oDots').checked = opt.dots; $('oPad').checked = opt.pad; G.exposure(opt.exp); G.quality(opt.q); G.blur(opt.blur); snd.volume(opt.vol);
-  $('oVol').oninput = e => { opt.vol = +e.target.value; snd.volume(opt.vol); put(); }; $('oExp').oninput = e => { opt.exp = +e.target.value; G.exposure(opt.exp); put(); }; $('oSens').oninput = e => { opt.sens = +e.target.value; put(); }; $('oQ').onchange = e => { opt.q = +e.target.value; G.quality(opt.q); put(); }; $('oBolt').onchange = e => { opt.bolt = e.target.checked; put(); }; $('oBlur').onchange = e => { opt.blur = e.target.checked; G.blur(opt.blur); put(); }; $('oDots').onchange = e => { opt.dots = e.target.checked; put(); }; $('oPad').onchange = e => { opt.pad = e.target.checked; put(); hud(); };
+  $('oVol').oninput = e => { opt.vol = +e.target.value; snd.volume(opt.vol); put(); }; $('oExp').oninput = e => { opt.exp = +e.target.value; G.exposure(opt.exp); put(); }; $('oSens').oninput = e => { opt.sens = +e.target.value; put(); }; $('oQ').onchange = e => { opt.q = +e.target.value; ad.up = -1; G.quality(opt.q); put(); }; $('oBolt').onchange = e => { opt.bolt = e.target.checked; put(); }; $('oBlur').onchange = e => { opt.blur = e.target.checked; G.blur(opt.blur); put(); }; $('oDots').onchange = e => { opt.dots = e.target.checked; put(); }; $('oPad').onchange = e => { opt.pad = e.target.checked; put(); hud(); };
 }
 function intro() { say('등 뒤에서 자물쇠가 잠겼다. 정전이다. 손전등이 있으니 우선 전기부터 살리자.', 8); trod = 0; tipT = 8.6; }
 const TIP = matchMedia('(pointer: coarse)').matches ? '화면을 밀어 둘러보고, 바닥을 누르거나 아래쪽 ▲▼ 버튼으로 걷는다. 두 손가락을 벌리면 다가간다.' : '화면을 끌어 둘러보고, 바닥을 누르거나 ▲▼ 버튼(W·S 키, 마우스 휠)으로 걷는다.';
@@ -337,11 +337,16 @@ let torchOn = true, fdist = 2.6, fap = 0;
 function toggleTorch() { torchOn = !torchOn; $('bTorch').setAttribute('aria-pressed', torchOn); snd.play('click'); } $('bTorch').onclick = toggleTorch;
 let tock = 1, last = 0, bolt = 9, boltK = null, flick = 1; const v3 = new THREE.Vector3();
 // 느린 기기: 화질을 한 단계씩 낮춰 보고, 빨라지지 않으면 되돌린다
-const ad = { n: -90, t0: 0, lv: 0, base: 0, from: 0, stop: false };
+const ad = { n: -90, t0: 0, lv: 0, base: 0, from: 0, stop: false, up: 0, fast: 0, prev: 0, sum: 0, k: 0 }, UP = 1.36, PHONE = matchMedia('(pointer: coarse)').matches;
 function adapt(ms) {
-  if (ad.stop || !playing || document.hidden) { ad.n = -30; return; } if (++ad.n === 0) { ad.t0 = ms; return; } if (ad.n < 90) return;
-  const avg = (ms - ad.t0) / 90; ad.n = -20; if (avg > 200) return;   // 가려진 창은 브라우저가 일부러 늦춘다
-  const set = l => { ad.lv = l; G.quality(opt.q * [1, .84, .7, .6][l]); G.lite(l > 2); };
+  const d = ms - ad.prev; ad.prev = ms;
+  if (ad.stop || !playing || document.hidden) { ad.n = -30; return; } if (++ad.n <= 0) { if (!ad.n) { ad.t0 = ms; ad.sum = ad.k = 0; } return; }
+  if (d < 100) { ad.sum += d; ad.k++; } if (ad.n < 90) return;   // 방을 새로 받을 때처럼 한 번 크게 멈춘 장면은 빼고 잰다
+  const avg = ad.k > 45 ? ad.sum / ad.k : (ms - ad.t0) / 90; ad.n = -20; if (avg > 200) return;   // 가려진 창은 브라우저가 일부러 늦춘다
+  const set = l => { ad.lv = l; G.quality(opt.q * [1, .84, .7, .6][l] * (ad.up > 0 ? UP : 1)); G.lite(l > 2); };
+  // 여유가 있는 휴대폰: 한 단계 더 선명하게 그려 보고, 조금이라도 느려지면 되돌린 뒤 다시 올리지 않는다
+  if (ad.up > 0) { if (avg > 18.2) { ad.up = -1; ad.base = 0; set(0); } return; }
+  if (!ad.up && PHONE && !ad.lv && !ad.base && opt.q < 1.5 && innerWidth * innerHeight * (opt.q * UP) ** 2 < 1.7e6) { if (avg < 17.4) { if (++ad.fast > 1) { ad.up = 1; set(0); return; } } else ad.fast = 0; }
   if (ad.base) {   // 낮춰 본 결과: 빨라졌으면 그대로, 아니면 한 단계만 더 해 보고, 그래도 아니면 되돌리고 그만둔다
     if (avg < ad.base * .9) ad.base = 0; else if (ad.lv - ad.from < 2 && ad.lv < 3) { set(ad.lv + 1); return; } else { set(ad.from); ad.stop = true; return; }
   }
@@ -420,7 +425,7 @@ async function boot() {
     snd.volume(0); titleT = setTimeout(() => { if (!playing) snd.mute(true); }, 600);
   };
   $('bQuit').onclick = quit;
-  self.__game = { get s() { return s; }, get roast() { return roast; }, get view() { return view; }, get busy() { return moving; }, get gliding() { return !!move; }, get lookK() { return lookK(false); }, get walk() { return walkTo; }, zoom, vel, pad, route, get turnGo() { return turnGo; }, get walls() { return WALLS; }, get half() { return half; }, get start() { return start; }, pick, G, get VIEWS() { return VIEWS; }, get H() { return H; }, set s(v) { s = v; }, setup, travel, act, advance, goView, me, cam, screen: l => { const h = H.find(h => live(h) && name(h) === l); if (!h) return null; boxOf(h).getCenter(v3).project(G.camera); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; } };
+  self.__game = { get s() { return s; }, get roast() { return roast; }, get view() { return view; }, get busy() { return moving; }, get gliding() { return !!move; }, get lookK() { return lookK(false); }, get walk() { return walkTo; }, zoom, vel, pad, route, get turnGo() { return turnGo; }, get walls() { return WALLS; }, get half() { return half; }, get start() { return start; }, pick, G, ad, adapt, get VIEWS() { return VIEWS; }, get H() { return H; }, set s(v) { s = v; }, setup, travel, act, advance, goView, me, cam, screen: l => { const h = H.find(h => live(h) && name(h) === l); if (!h) return null; boxOf(h).getCenter(v3).project(G.camera); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; } };
   requestAnimationFrame(frame);
 }
 boot();

@@ -15,12 +15,15 @@ const EDGE = { castp: [.105, .102, .096], rpaint: [.15, .15, .14], chrome: [.36,
 const SCAN = /^(ArmChair|Armchair|GothicC|vintage_|dutch_ship|fancy_picture|book_enc|bookc_|cardboard|wicker|seadogs|tea_set|stationery|round_spec|magni|standing_|binder|wooden_table_02|korean_|WoodenChair)/;
 const STREET = B(-6.7, -1.2, 3.05);   // 창밖 가로등: tools/lights.py 와 같은 자리
 
-// 한 점이 창살 사이로 든 가로등 빛 안에 있는지
+// 한 점이 창살 사이로 든 가로등 빛 안에 있는지. 가로등은 크기가 있고 유리는 젖어 흐리므로 창에서 멀수록 가장자리가 넓게 풀리고, 유리의 빗물 자국이 빛에 결을 만든다
+const GRIME = globalThis.matchMedia?.('(pointer: coarse)').matches ? '' : '+(wN(vec2(y*31.+9.,z*4.))-.5)*.55*exp(-s*22.)';
 const SHAFT = `const vec3 SRC=vec3(${STREET.x},${STREET.y},${STREET.z});
-float bar(float a,float c,float w,float s){return 1.-smoothstep(w+s,w-s,abs(a-c));}
-float shaft(vec3 p){float k=(-3.2-SRC.x)/(p.x-SRC.x);vec3 q=SRC+(p-SRC)*k;float y=-q.z,z=q.y,s=.012+.010*(p.x+3.2);
- float a=smoothstep(-.6-s,-.6+s,y)*smoothstep(1.6+s,1.6-s,y)*smoothstep(1.06-s,1.06+s,z)*smoothstep(2.49+s,2.49-s,z);
- a*=bar(y,-.05,.018,s)*bar(y,1.05,.018,s)*bar(y,.5,.032,s)*bar(z,2.05,.017,s);vec3 e=p-SRC;return a*20./dot(e,e)*(.22+.78*smoothstep(-3.1,-1.3,p.x));}`;
+float wH(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y);}
+float wN(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(wH(i),wH(i+vec2(1.,0.)),q.x),mix(wH(i+vec2(0.,1.)),wH(i+vec2(1.,1.)),q.x),q.y);}
+float bar(float a,float c,float w,float s){float x=a-c;return 1.-max(0.,min(x+s,w)-max(x-s,-w))/(2.*s);}
+float shaft(vec3 p){float k=(-3.2-SRC.x)/(p.x-SRC.x);vec3 q=SRC+(p-SRC)*k;float y=-q.z,z=q.y,s=.022+.050*(p.x+3.2);
+ float a=smoothstep(-.6-s,-.6+s,y)*smoothstep(1.6+s,1.6-s,y)*smoothstep(1.06-s,1.06+s,z)*smoothstep(2.49+s,2.49-s,z);if(a<.002)return 0.;
+ a*=bar(y,-.05,.018,s)*bar(y,1.05,.018,s)*bar(y,.5,.032,s)*bar(z,2.05,.017,s);a*=1.+(wN(vec2(y*11.,z*1.7))-.5)*1.25*exp(-s*7.)${GRIME};vec3 e=p-SRC;return a*20./dot(e,e)*(.22+.78*smoothstep(-3.1,-1.3,p.x));}`;
 
 // 지하 창고: 쇠창살 사이로 비껴 드는 부두 불빛
 const DOCK = B(-7.4, -.9, 3.3), GRILLE = `const vec3 SRC=vec3(${DOCK.x},${DOCK.y},${DOCK.z});
@@ -233,9 +236,9 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.;
   // ---- 손전등: 그림자를 드리우는 실시간 빛 + 맞은 자리에서 번지는 반사광 ----
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const ck = document.createElement('canvas'); ck.width = ck.height = 256; { const x = ck.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-    const g = x.createRadialGradient(128, 128, 0, 128, 128, 124); for (const [a, c] of [[0, '#fffdf6'], [.16, '#fff4dc'], [.30, '#b9a988'], [.44, '#75684f'], [.60, '#5a4f3c'], [.80, '#4a4132'], [.90, '#2a241b'], [1, '#000']]) g.addColorStop(a, c); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill();
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 124); for (const [a, c] of [[0, '#fffdf6'], [.15, '#fff4dc'], [.28, '#b9a988'], [.42, '#75684f'], [.56, '#5a4f3c'], [.68, '#4c4334'], [.77, '#3b3428'], [.85, '#28231b'], [.92, '#15120e'], [.97, '#080705'], [1, '#000']]) g.addColorStop(a, c); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill();
     x.globalCompositeOperation = 'multiply'; x.globalAlpha = .16; for (const [r, w, c, ox, oy] of [[44, 5, '#bdb7aa', 126, 129], [67, 4, '#cdc8be', 129, 127], [94, 7, '#c2bcb0', 127, 130]]) for (let k = 0; k < 7; k++) { x.strokeStyle = c; x.lineWidth = w * (.5 + k * .75); x.beginPath(); x.ellipse(ox, oy, r, r * .965, .4, 0, 7); x.stroke(); } x.globalAlpha = 1; }
-  const torch = new THREE.SpotLight(0xfff4e4, 0, 12, .50, .25, 2); torch.map = new THREE.CanvasTexture(ck); torch.castShadow = true; torch.shadow.mapSize.setScalar(touch ? 1024 : 2048); torch.shadow.camera.near = .12; torch.shadow.camera.far = 9; torch.shadow.bias = -.0006; torch.shadow.normalBias = .006; torch.shadow.radius = 2.5;
+  const torch = new THREE.SpotLight(0xfff4e4, 0, 12, .56, .42, 2); torch.map = new THREE.CanvasTexture(ck); torch.castShadow = true; torch.shadow.mapSize.setScalar(touch ? 1024 : 2048); torch.shadow.camera.near = .12; torch.shadow.camera.far = 9; torch.shadow.bias = -.0006; torch.shadow.normalBias = .006; torch.shadow.radius = 2.5;
   const bounce = new THREE.PointLight(0xffdfb8, 0, 5, 2); 
   // 부드러운 그림자 계산이 이 기기에서 제대로 도는지 작은 장면으로 먼저 재 본다. 빛이 전부 그늘로 계산되는 브라우저에서는 손전등이 꺼진 듯 보이므로 다른 방식의 그림자로 바꾼다
   const shadowOK = (() => { try {
@@ -251,7 +254,7 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.;
     camera.getWorldDirection(T.want); T.dir.lerp(T.want, 1 - Math.exp(-dt * 9)).normalize(); T.side.set(1, 0, 0).applyQuaternion(camera.quaternion);
     torch.position.copy(camera.position).addScaledVector(T.side, .17); torch.position.y -= .15 + Math.sin(t * 1.3) * .003;
     torch.target.position.copy(camera.position).addScaledVector(T.dir, Math.max(.6, T.dist)); torch.target.updateMatrixWorld();
-    const near = Math.min(1, T.dist / 2.2), I = 84 * Math.pow(near, 3.3) * T.k * T.gain * (1 - .6 * cur.W.B * (cur.C.dir === 'a' ? 1 : .3)) * (cur.C.dir === 'c' ? .62 : 1); torch.intensity = I; torch.angle += ((T.dist < 1.9 ? .64 : .50) - torch.angle) * Math.min(1, dt * 4);
+    const near = Math.min(1, T.dist / 2.2), I = 84 * Math.pow(near, 3.3) * T.k * T.gain * (1 - .6 * cur.W.B * (cur.C.dir === 'a' ? 1 : .3)) * (cur.C.dir === 'c' ? .62 : 1); torch.intensity = I; torch.angle += ((T.dist < 1.9 ? .70 : .56) - torch.angle) * Math.min(1, dt * 4);
     let hit = 9; const p = camera.position, d = T.dir; [[p.x, d.x, cur.C.half[0], 0], [p.y, d.y, 1.5, 1.5], [p.z, d.z, cur.C.half[2], 0]].forEach(([a, b, h, c]) => { if (Math.abs(b) > 1e-4) hit = Math.min(hit, ((b > 0 ? c + h : c - h) - a) / b); });
     hit = Math.min(hit, T.dist < 1.9 ? T.dist : 9); bounce.position.copy(p).addScaledVector(d, Math.max(.2, hit - .45)); bounce.intensity = I * .012 * Math.min(1, hit / 2);
     const dust = cur.dust; dust.uniforms.tp.value.copy(torch.position); dust.uniforms.td.value.copy(d); dust.uniforms.tk.value = T.k;
@@ -275,7 +278,7 @@ void main(){float c0=coc(z(u)),r0=abs(c0);vec4 a=texture2D(tDiffuse,u);float w=1
  if(ap>.01)for(int i=0;i<${touch ? 14 : 30};i++){float k=float(i)+.5,q=sqrt(k/${touch ? 14 : 30}.),g=k*2.39996;vec2 o=vec2(cos(g),sin(g))*q;float R=max(r0,.35*step(.001,ap)*r0+.0);vec2 p=u+o*px*max(R,.0);float cs=coc(z(p));float m=cs>c0+.04?r0:abs(cs);float ww=smoothstep(q*R-.12,q*R+.02,m)+.02;a.rgb+=min(texture2D(tDiffuse,p).rgb,vec3(12.))*ww;w+=ww;}
  a.rgb/=w;
  {float o=texture2D(tAO,u).r;a.rgb*=mix(vec3(o),vec3(1.),min(vec3(.85),a.rgb*.55));}
- if(sk>.001){vec3 D=cm*vec3((u*2.-1.)*tn,-1.);float L=min(z(u),8.);const int N=${touch ? 16 : 44};float j=hh(vec3(gl_FragCoord.xy,st*7.)),s=0.;for(int i=0;i<N;i++){vec3 p=cp+D*L*(float(i)+j)/float(N);if(p.x>${(C.wx + .01).toFixed(2)})s+=shaft(p)*(.55+.9*nn(p*1.6+vec3(st*.05,-st*.03,0.)));}
+ if(sk>.001){vec3 D=cm*vec3((u*2.-1.)*tn,-1.);float L=min(z(u),8.);const int N=${touch ? 16 : 44};float j=hh(vec3(gl_FragCoord.xy,st*7.)),s=0.;for(int i=0;i<N;i++){vec3 p=cp+D*L*(float(i)+j)/float(N);if(p.x>${(C.wx + .01).toFixed(2)}){float a=shaft(p);if(a>.0005)s+=a*(.55+.9*nn(p*1.6+vec3(st*.05,-st*.03,0.)));}}
   float mu=dot(normalize(D),normalize(SRC-cp));float ph=.55+1.9*pow(max(mu,0.),3.);a.rgb+=sc*s/float(N)*L*length(D)*ph*sk;}
  if(tbk>.00001){vec3 D=cm*vec3((u*2.-1.)*tn,-1.);float L=min(z(u),7.),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+st*7.31),s=0.;const int M=${touch ? 8 : 20};
   for(int i=0;i<M;i++){float f=(float(i)+j)/float(M);vec3 p=cp+D*(L*f),e=p-tbp;float ax=dot(e,tbd),d2=dot(e,e),c=ax*inversesqrt(d2);s+=smoothstep(tbc.x,tbc.y,c)*smoothstep(.04,.45,ax)/(d2+.3)${touch ? '' : '*(.45+1.1*nn(p*1.7+vec3(st*.03,-st*.02,st*.025)))'};}
