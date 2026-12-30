@@ -127,8 +127,9 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
-      const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => 'baked' + dir + lime + (pl ? 'm' : '');
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : '';
+      if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
+      const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => 'baked' + dir + lime + (pl ? 'm' : '') + tex;
     }
     m.name = src.name; mats.set(key, keep(m)); return m;
   }
@@ -139,6 +140,7 @@ export function createGame(canvas, moving = () => true) {
     if (!o.isMesh) return;
     let p = o; while (p && !p.userData.g) p = p.parent; const g = p?.userData.g ?? 'dyn';
     const pl = !!FLOOR?.test(o.material.name.replace(/\.\d+$/, '')) && fb.setFromObject(o).max.y < .02; if (pl) floors.push(o);
+    if (o.material.name.replace(/\.\d+$/, '') === 'crate') regrain(o.geometry, .9);
     o.material = material(o.material, g, pl); if (o.material.transparent) o.renderOrder = 2;
   });
   scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true);
@@ -327,7 +329,7 @@ a=mix(a,a*a*(3.-2.*a),.55);float l=dot(a,vec3(.3,.6,.1));a=mix(vec3(l),a,1.10);a
   function resize() { const w = innerWidth, h = innerHeight; const pr = Math.min(devicePixelRatio, scale); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h); { rw = Math.round(w * pr); rh = Math.round(h * pr); cur?.water?.size(rw, rh); cur?.mirror?.size(rw, rh); } AOU.size(Math.max(2, Math.round(w * pr / 2)), Math.max(2, Math.round(h * pr / 2))); grade.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   const v0 = new THREE.Vector3(), c0 = new THREE.Color();
-  const G = { sea: { sig: 0, off: 0, dawn: 0, police: 0 }, lens: 0, steam: 0, smoke: 0, glassOff: 0, blur: v => { MB.on = !!v; }, MB, get cur() { return cur; }, fx: { mirror: 1, beam: 1 }, setWater(v) { cur?.water?.set(v); }, get lite_() { return lite; }, shadowOK, THREE, renderer, camera, grade, bloom, resize, exposure: v => { renderer.toneMappingExposure = v; }, quality: v => { scale = v; resize(); },
+  const G = { sea: { sig: 0, off: 0, dawn: 0, police: 0 }, lens: 0, steam: 0, smoke: 0, glassOff: 0, blur: v => { MB.on = !!v; }, MB, get cur() { return cur; }, fx: { mirror: 1, beam: 1 }, setWater(v) { cur?.water?.set(v); }, get lite_() { return lite; }, shadowOK, THREE, renderer, camera, grade, bloom, texK: TEXK, resize, exposure: v => { renderer.toneMappingExposure = v; }, quality: v => { scale = v; resize(); },
     // 방을 바꾼다: 새 방을 다 받은 뒤 옛 방의 그림을 메모리에서 비운다
     async enter(name, onProgress = () => { }) {
       if (cur?.C.dir === name) return; const old = cur; if (old) { comp.passes[1] = blank; rpass.scene = empty; old.scene.remove(torch, torch.target, bounce); old.dispose(); cur = null; }
@@ -363,8 +365,15 @@ const PAPERY = /^C_(board$|calendar|memo|tasting|license|log|coatnote|label_|cab
 const PAPER = ['1.3', '.4'];
 // 손전등이 코앞의 물건을 비출 때: 흰 물체였다면 낼 밝기가 첫째 값을 넘으면 그 위는 둘째 값만큼만 더 올라가게 눌러 준다. 보통 거리에서 비추는 밝기(5~6)는 그대로 두고, 벽이나 로스터에 바짝 붙었을 때(20~90)만 하얗게 타지 않게 한다
 const TKNEE = { value: new THREE.Vector2(6, 3) };
-function patch(sh, u, shared, edge, wear, wet, lime, pl, paper = 0) {
-  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(lime ? { plM: { value: lime } } : {}) });
+// 같은 그림이 되풀이되는 벽(t)과 낡은 판자(k)는 그림을 읽는 방식을 따로 바꾼다
+const MAP_T = `float bw_=0.;
+#ifdef USE_MAP
+{vec4 sA=texture2D(map,vMapUv),sB=texture2D(map,BUV(vMapUv));float n=n3(vWp*vec3(.55,.45,.55)+4.1)*.68+n3(vWp*1.7+9.)*.32;
+float d=(n-.5)*3.4+(dot(sB.rgb,vec3(.3,.59,.11))-dot(sA.rgb,vec3(.3,.59,.11)))*5.;bw_=smoothstep(-.35,.35,d)*texK;diffuseColor*=mix(sA,sB,bw_);}
+#endif`;
+const TEXK = { value: 1 };   // 아래 t·k 손질의 세기 (0이면 손질 전 그대로)
+function patch(sh, u, shared, edge, wear, wet, lime, pl, paper = 0, tex = '') {
+  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(tex ? { texK: TEXK } : {}), ...(lime ? { plM: { value: lime } } : {}) });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 float wetK=0.,plK=0.,plH=0.;${lime ? 'uniform sampler2D plM;' : ''}${pl ? 'uniform sampler2D tPl;uniform mat4 plTm;uniform float plOn,plS;uniform vec2 plR;' : ''}
@@ -419,4 +428,32 @@ ${pl ? PLANAR : ''}radiance+=er;}
 else{vec3 dd=reflectedLight.directDiffuse,dc=material.diffuseContribution;float al=max(max(dc.r,max(dc.g,dc.b)),.03),wd=max(dd.r,max(dd.g,dd.b))/al;if(wd>tKnee.x){float f=(tKnee.x+tKnee.y*(1.-exp(-(wd-tKnee.x)/tKnee.y)))/wd;totalDiffuse-=dd*(1.-f);totalSpecular-=reflectedLight.directSpecular*(1.-f);}}
 #include <transmission_fragment>`)
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef OPAQUE\ngl_FragColor.a=clamp(vWp.y*.25,0.,1.);\n#endif');   // 거울 그림이 번질 양을 정하도록 바닥에서의 높이를 남긴다
+  // t: 벽 그림을 한 번 더, 좌우를 뒤집고 반 칸 비켜 읽어 두 그림을 자리마다 섞는다. 섞이는 언저리에서는 더 밝은(덜 벗겨진) 쪽을 골라 같은 얼룩이 3m마다 되풀이되지 않게 한다
+  if (tex === 't') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texK;\n#define BUV(u) vec2(.89-(u).x,(u).y+.29)').replace('#include <map_fragment>', MAP_T)
+    .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'mix(texture2D(roughnessMap,vRoughnessMapUv),texture2D(roughnessMap,BUV(vRoughnessMapUv)),bw_)'))
+    .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN=mix(texture2D(normalMap,vNormalMapUv).xyz*2.-1.,(texture2D(normalMap,BUV(vNormalMapUv)).xyz*2.-1.)*vec3(-1.,1.,1.),bw_);'));
+  // k: 니스 칠한 가구 같던 판자를 습기에 바랜 거친 나무로: 붉은 기를 빼고 잿빛을 섞어 윤기를 죽인다
+  if (tex === 'k') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texK;').replace('#include <map_fragment>', '#include <map_fragment>\n{float y_=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(y_),diffuseColor.rgb,.38)*vec3(1.07,1.,.86)*(.84+.26*n3(vec3(vMapUv.x*1.3,vMapUv.y*17.,3.))),texK);}')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,max(roughnessFactor,.82),texK);');
+}
+
+// 판자에 쓰인 나무 그림을 판자 하나하나의 긴 쪽을 따라 다시 붙인다 (원래는 결이 판자를 가로질러 뭉개져 보였다)
+// 이어 붙은 점끼리 묶어 판자 하나를 찾고, 그 판자가 가장 길게 뻗은 방향으로 그림의 가로(나뭇결)를 맞춘다. 판자마다 그림 자리를 조금씩 비켜 똑같아 보이지 않게 한다
+function regrain(geo, S) {
+  const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv; if (!UV || !N || geo.userData.regrain) return; geo.userData.regrain = 1;
+  const n = P.count, par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+  const f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, un = (a, b) => { a = f(a); b = f(b); if (a !== b) par[a] = b; };
+  const seen = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4), j = seen.get(k); if (j === undefined) seen.set(k, i); else un(i, j); }
+  const idx = geo.index, tri = idx ? idx.count / 3 : n / 3, at = k => idx ? idx.getX(k) : k; for (let t = 0; t < tri; t++) { un(at(3 * t), at(3 * t + 1)); un(at(3 * t + 1), at(3 * t + 2)); }
+  const groups = new Map(); for (let i = 0; i < n; i++) { const r = f(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); }
+  const p = new THREE.Vector3(), nv = new THREE.Vector3(), U = new THREE.Vector3(), V = new THREE.Vector3(), h = x => { const s = Math.sin(x) * 43758.5453; return s - Math.floor(s); };
+  let k = 0;
+  for (const vs of groups.values()) {
+    k++; const c = new THREE.Vector3(); for (const i of vs) c.add(p.fromBufferAttribute(P, i)); c.multiplyScalar(1 / vs.length);
+    const M = new Float64Array(9); for (const i of vs) { p.fromBufferAttribute(P, i).sub(c); const a = [p.x, p.y, p.z]; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) M[r * 3 + q] += a[r] * a[q]; }
+    const axis = skip => { let v = new THREE.Vector3(.577, .611, .541); for (let it = 0; it < 40; it++) { if (skip) v.addScaledVector(skip, -v.dot(skip)); v = new THREE.Vector3(M[0] * v.x + M[1] * v.y + M[2] * v.z, M[3] * v.x + M[4] * v.y + M[5] * v.z, M[6] * v.x + M[7] * v.y + M[8] * v.z).normalize(); } if (skip) v.addScaledVector(skip, -v.dot(skip)).normalize(); return v; };
+    const L = axis(null), L2 = axis(L), ou = h(k * 12.9898), ov = h(k * 78.233);
+    for (const i of vs) { p.fromBufferAttribute(P, i); nv.fromBufferAttribute(N, i).normalize(); U.copy(L).addScaledVector(nv, -L.dot(nv)); if (U.length() < .35) U.copy(L2).addScaledVector(nv, -L2.dot(nv)); U.normalize(); V.crossVectors(nv, U).normalize(); UV.setXY(i, p.dot(U) / S + ou, p.dot(V) / S + ov); }
+  }
+  UV.needsUpdate = true;
 }
