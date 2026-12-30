@@ -127,7 +127,8 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : '';
+      if (tex === 'v') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => 'baked' + dir + lime + (pl ? 'm' : '') + tex;
     }
@@ -433,6 +434,21 @@ else{vec3 dd=reflectedLight.directDiffuse,dc=material.diffuseContribution;float 
     .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'mix(texture2D(roughnessMap,vRoughnessMapUv),texture2D(roughnessMap,BUV(vRoughnessMapUv)),bw_)'))
     .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN=mix(texture2D(normalMap,vNormalMapUv).xyz*2.-1.,(texture2D(normalMap,BUV(vNormalMapUv)).xyz*2.-1.)*vec3(-1.,1.,1.),bw_);'));
   // k: 니스 칠한 가구 같던 판자를 습기에 바랜 거친 나무로: 붉은 기를 빼고 잿빛을 섞어 윤기를 죽인다
+  // 서재 자단 무늬목(v): 새 합판처럼 쨍하고 반들거리던 것을, 빛바랜 색과 군데군데 다른 광택의 오래된 니스칠로
+  if (tex === 'v') sh.fragmentShader = sh.fragmentShader.replace('*.12*mk);', '*.12*mk*(1.-.85*texK));').replace('#include <common>', '#include <common>\nuniform float texK;').replace('#include <map_fragment>', '#include <map_fragment>\n{float y_=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(y_),diffuseColor.rgb,.84)*vec3(.95,.9,.9)*(.8+.2*n3(vWp*1.4+2.)),texK);}')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,clamp(.38+.2*(n3(vWp*2.3)-.5)+.12*(n3(vWp*9.+3.)-.5),.28,.6),texK);');
+  // 지하 계단(s): 새로 깎은 듯 깨끗하고 똑같던 돌계단에 칸마다 다른 색, 벽과 안쪽 구석의 때, 가운데 닳은 길, 앞 모서리 깨짐을
+  if (tex === 's') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texK;float stW_=0.,stG_=0.,stT_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
+{float sm_=step(2.45,vWp.x)*step(vWp.x,3.53)*step(2.5,vWp.z)*step(vWp.z,5.45)*step(.06,vWp.y)*texK;
+if(sm_>0.){vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float tr=step(.7,abs(wn_.y));float sid=floor((vWp.z-2.59)/.25+.02);float hs=fract(sin(sid*12.9898+3.1)*43758.5453);
+float fz=fract((vWp.z-2.59)/.25),fy=fract(vWp.y/.196),side=min(vWp.x-2.51,3.47-vWp.x),n1=n3(vWp*7.),n2=n3(vWp*23.+5.);
+float gr=clamp((smoothstep(.22,0.,side)*.85+tr*smoothstep(.5,1.,fz)*.7+(1.-tr)*smoothstep(.36,0.,fy)*.6)*(.55+.9*n1),0.,1.);
+float path=clamp(tr*smoothstep(.34,.06,abs(vWp.x-2.93+.06*sin(sid*2.1)))*smoothstep(1.,.35,fz)*(.55+.9*n2),0.,1.);
+float nose=(tr*smoothstep(.05,0.,fz)+(1.-tr)*smoothstep(.92,1.,fy))*smoothstep(.56,.74,n3(vWp*vec3(70.,110.,70.)+sid)*.6+n3(vWp*190.)*.4);
+vec3 c=diffuseColor.rgb*vec3(.94,.87,.76);c=mix(c,c*vec3(.45,.38,.3),gr*.9);c=mix(c,c*vec3(.75,.72,.7),path*.6);c=mix(c,c*1.35+.02,nose*.55);
+diffuseColor.rgb=mix(diffuseColor.rgb,c,sm_);stW_=path*sm_;stG_=gr*sm_;stT_=mix(1.,(.74+.38*hs)*(.8+.34*n3(vWp*2.6+sid))*(1.+.18*nose),sm_);}}`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-.2*stW_+.18*stG_,.2,1.);')
+    .replace('#include <opaque_fragment>', 'outgoingLight*=stT_*(1.-.62*stG_)*(1.-.2*stW_);\n#include <opaque_fragment>');
   if (tex === 'k') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texK;').replace('#include <map_fragment>', '#include <map_fragment>\n{float y_=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(y_),diffuseColor.rgb,.38)*vec3(1.07,1.,.86)*(.84+.26*n3(vec3(vMapUv.x*1.3,vMapUv.y*17.,3.))),texK);}')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,max(roughnessFactor,.82),texK);');
 }
