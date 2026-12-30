@@ -125,8 +125,9 @@ export function createGame(canvas, moving = () => true) {
       if (/industrial_lamp$/.test(base)) { glow.push(['bulb', m]); }
       m.emissiveIntensity = base === 'gshade' ? 1 : 0; if (base === 'siglens') m.emissive.setRGB(1, .86, .62);
       const canvasMat = base.startsWith('C_') || base === 'coffee';
+      const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
+      if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => 'baked' + dir + lime + (pl ? 'm' : '');
     }
     m.name = src.name; mats.set(key, keep(m)); return m;
@@ -356,14 +357,18 @@ const PLANAR = `if(plOn>.5){vec3 Vw=normalize(cameraPosition-vWp),Nw=normalize(m
 `;
 // 책상 등 갓: 안쪽 전구에서 멀어질수록 어두워지는 두꺼운 초록 유리
 const GSHADE = `{vec3 q=vWp-vec3(1.645,1.085,-.02);float hot=exp(-pow(q.z/.070,2.))*smoothstep(.085,.0,q.y),wide=exp(-pow(q.z/.125,2.)),nv=abs(dot(normal,normalize(vViewPosition)));vec3 e=vec3(.0006,.007,.0022)+wide*mix(.3,1.,nv)*vec3(.0008,.015,.0045)+hot*nv*nv*vec3(.011,.066,.012);e*=.93+.14*n3(vWp*vec3(60.,160.,60.));totalEmissiveRadiance*=e;}`;
-function patch(sh, u, shared, edge, wear, wet, lime, pl) {
-  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, ...(lime ? { plM: { value: lime } } : {}) });
+// 바탕이 밝은 종이류(달력·쪽지·장부·해도·이름표·눈금판). 손전등을 받으면 하얗게 날아가 글씨가 사라지므로 닿는 빛을 눌러 준다. 칠판·명판·사진처럼 어두운 그림은 그대로 둔다
+const PAPERY = /^C_(calendar|memo|tasting|license|log|coatnote|label_|cab_tag|deskmemo|bill3d|led_|spine_|clocktag|seachart|scaledial|countnote|sigtable|boilgauge|tin44|valvecard)/;
+// 종이에 닿는 손전등 빛을 누르기 시작하는 세기와, 그 위로 더 올라갈 수 있는 폭 (흰 종이였다면 냈을 밝기 기준). 등불에서 온 빛은 건드리지 않는다
+const PAPER = ['1.3', '.4'];
+function patch(sh, u, shared, edge, wear, wet, lime, pl, paper = 0) {
+  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, ...(lime ? { plM: { value: lime } } : {}) });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 float wetK=0.,plK=0.,plH=0.;${lime ? 'uniform sampler2D plM;' : ''}${pl ? 'uniform sampler2D tPl;uniform mat4 plTm;uniform float plOn,plS;uniform vec2 plR;' : ''}
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-varying vec3 vWp;uniform sampler2D lmB,lmC,lmW;uniform vec3 lmK,edgeCol,gLights[4];uniform float wearK,specOn,gFar;uniform vec3 bMin,bMax,bPos,lcT;uniform vec2 cs;`)
+varying vec3 vWp;uniform sampler2D lmB,lmC,lmW;uniform vec3 lmK,edgeCol,gLights[4];uniform float wearK,specOn,gFar,paperK;uniform vec3 bMin,bMax,bPos,lcT;uniform vec2 cs;`)
     .replace('#include <lights_physical_fragment>', `{float mk=smoothstep(1.5,.25,length(vViewPosition))*wearK*(1.-wetK);if(mk>.02){vec3 q=vWp*760.;float a=n3(q);vec3 g=vec3(n3(q+vec3(.6,0.,0.)),n3(q+vec3(0.,.6,0.)),n3(q+vec3(0.,0.,.6)))-a;q=vWp*210.;a=n3(q);g+=.8*(vec3(n3(q+vec3(.6,0.,0.)),n3(q+vec3(0.,.6,0.)),n3(q+vec3(0.,0.,.6)))-a);g=(viewMatrix*vec4(g,0.)).xyz;normal=normalize(normal-(g-normal*dot(g,normal))*.12*mk);}}
 ${lime ? `{vec3 N0=normalize(mix(normal,nonPerturbedNormal,plK*.90)),sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),R1=cross(sy,N0),R2=cross(N0,sx);float dt=dot(sx,R1);vec3 gd=sign(dt)*(dFdx(plH)*R1+dFdy(plH)*R2);gd*=min(1.,1.1*abs(dt)/max(length(gd),1e-9));normal=normalize(abs(dt)*N0-gd*1.2*smoothstep(7.,1.5,length(vViewPosition)));}` : ''}
 normal=normalize(mix(normal,nonPerturbedNormal,wetK*.96));
@@ -408,5 +413,7 @@ vec3 pv=mix(vWp+rv*tt-bPos,rv,material.roughness*.5);
 vec3 er=textureLod(envMap,envMapRotation*pv,roughnessToMip(material.roughness)).rgb*envMapIntensity*mix(clamp(lum*7.+.10,0.,1.25),1.,wetK)*step(bMin.z-.12,vWp.z);
 ${pl ? PLANAR : ''}radiance+=er;}
 #endif`)
+    .replace('#include <transmission_fragment>', `if(paperK>.5){vec3 dd=reflectedLight.directDiffuse;float al=max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.05),wd=max(dd.r,max(dd.g,dd.b))/al,wt=max(totalDiffuse.r,max(totalDiffuse.g,totalDiffuse.b))/al;if(wt>${PAPER[0]}&&wd>.0001){float k=${PAPER[0]}+${PAPER[1]}*(1.-exp(-(wt-${PAPER[0]})/${PAPER[1]}));totalDiffuse-=dd*(1.-clamp((k-(wt-wd))/wd,0.,1.));}}
+#include <transmission_fragment>`)
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef OPAQUE\ngl_FragColor.a=clamp(vWp.y*.25,0.,1.);\n#endif');   // 거울 그림이 번질 양을 정하도록 바닥에서의 높이를 남긴다
 }
