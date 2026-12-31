@@ -127,10 +127,10 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : '';
       if (tex === 'v') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
-      const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => 'baked' + dir + lime + (pl ? 'm' : '') + tex;
+      const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
     }
     m.name = src.name; mats.set(key, keep(m)); return m;
   }
@@ -330,7 +330,7 @@ a=mix(a,a*a*(3.-2.*a),.55);float l=dot(a,vec3(.3,.6,.1));a=mix(vec3(l),a,1.10);a
   function resize() { const w = innerWidth, h = innerHeight; const pr = Math.min(devicePixelRatio, scale); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h); { rw = Math.round(w * pr); rh = Math.round(h * pr); cur?.water?.size(rw, rh); cur?.mirror?.size(rw, rh); } AOU.size(Math.max(2, Math.round(w * pr / 2)), Math.max(2, Math.round(h * pr / 2))); grade.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   const v0 = new THREE.Vector3(), c0 = new THREE.Color();
-  const G = { sea: { sig: 0, off: 0, dawn: 0, police: 0 }, lens: 0, steam: 0, smoke: 0, glassOff: 0, blur: v => { MB.on = !!v; }, MB, get cur() { return cur; }, fx: { mirror: 1, beam: 1 }, setWater(v) { cur?.water?.set(v); }, get lite_() { return lite; }, shadowOK, THREE, renderer, camera, grade, bloom, texK: TEXK, resize, exposure: v => { renderer.toneMappingExposure = v; }, quality: v => { scale = v; resize(); },
+  const G = { sea: { sig: 0, off: 0, dawn: 0, police: 0 }, lens: 0, steam: 0, smoke: 0, glassOff: 0, blur: v => { MB.on = !!v; }, MB, get cur() { return cur; }, fx: { mirror: 1, beam: 1 }, setWater(v) { cur?.water?.set(v); }, get lite_() { return lite; }, shadowOK, THREE, renderer, camera, grade, bloom, texK: TEXK, texN: TEXN, resize, exposure: v => { renderer.toneMappingExposure = v; }, quality: v => { scale = v; resize(); },
     // 방을 바꾼다: 새 방을 다 받은 뒤 옛 방의 그림을 메모리에서 비운다
     async enter(name, onProgress = () => { }) {
       if (cur?.C.dir === name) return; const old = cur; if (old) { comp.passes[1] = blank; rpass.scene = empty; old.scene.remove(torch, torch.target, bounce); old.dispose(); cur = null; }
@@ -373,8 +373,9 @@ const MAP_T = `float bw_=0.;
 float d=(n-.5)*3.4+(dot(sB.rgb,vec3(.3,.59,.11))-dot(sA.rgb,vec3(.3,.59,.11)))*5.;bw_=smoothstep(-.35,.35,d)*texK;diffuseColor*=mix(sA,sB,bw_);}
 #endif`;
 const TEXK = { value: 1 };   // 아래 t·k 손질의 세기 (0이면 손질 전 그대로)
+const TEXN = { value: 1 };   // 이번에 더한 손질(o·c, 지하 벽·천장)만의 세기: 앞의 손질은 그대로 두고 이것만 껐다 켜며 비교한다
 function patch(sh, u, shared, edge, wear, wet, lime, pl, paper = 0, tex = '') {
-  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(tex ? { texK: TEXK } : {}), ...(lime ? { plM: { value: lime } } : {}) });
+  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(tex ? { texK: TEXK, texN: TEXN } : {}), ...(lime ? { plM: { value: lime } } : {}) });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 float wetK=0.,plK=0.,plH=0.;${lime ? 'uniform sampler2D plM;' : ''}${pl ? 'uniform sampler2D tPl;uniform mat4 plTm;uniform float plOn,plS;uniform vec2 plR;' : ''}
@@ -451,7 +452,47 @@ diffuseColor.rgb=mix(diffuseColor.rgb,c,sm_);stW_=path*sm_;stG_=gr*sm_;stT_=mix(
     .replace('#include <opaque_fragment>', 'outgoingLight*=stT_*(1.-.62*stG_)*(1.-.2*stW_);\n#include <opaque_fragment>');
   if (tex === 'k') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texK;').replace('#include <map_fragment>', '#include <map_fragment>\n{float y_=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(y_),diffuseColor.rgb,.38)*vec3(1.07,1.,.86)*(.84+.26*n3(vec3(vMapUv.x*1.3,vMapUv.y*17.,3.))),texK);}')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,max(roughnessFactor,.82),texK);');
+  // 작업대(o): 분홍빛 도는 매끈한 판을, 오래 쓴 작업대처럼: 나뭇결을 또렷이, 기름 얼룩과 컵 자국, 칼에 긁힌 자국, 자리마다 다른 윤기
+  if (tex === 'o') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float obD_=1.,obS_=0.,obR_=0.,obP_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{vec3 b_=texture2D(map,vMapUv,3.5).rgb;vec3 c=diffuse*b_*pow(max(sampledDiffuseColor.rgb/max(b_,vec3(.004)),vec3(.05)),vec3(1.9))*vec3(.80,.72,.60);
+vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float tp=step(.7,abs(wn_.y)),fd=smoothstep(3.5,1.,length(vViewPosition));
+float st=smoothstep(.52,.8,n3(vWp*2.7+1.)*.6+n3(vWp*9.+4.)*.4);
+vec2 q=vWp.xz/.23,ci=floor(q),cf=fract(q)-.5;float rg=0.;if(h3(vec3(ci,7.))>.84){vec2 o=(vec2(h3(vec3(ci,3.)),h3(vec3(ci,5.)))-.5)*.4;float r=length(cf-o)*.23,R=.027+.014*h3(vec3(ci,9.));rg=(smoothstep(.003,.0,abs(r-R))*.65+.16*smoothstep(R,R*.5,r))*smoothstep(.3,.62,n3(vec3(vWp.xz*48.,2.)));}
+float sc=0.;for(int i=0;i<2;i++){float a=float(i)*1.9+.4;vec2 d=vec2(cos(a),sin(a));float u=dot(vWp.xz,d),v=dot(vWp.xz,vec2(-d.y,d.x));sc=max(sc,smoothstep(.84,.96,n3(vec3(v*240.,u*3.,a*7.)))*smoothstep(.42,.68,n3(vec3(vWp.xz*9.,a+2.))));}
+rg*=tp;sc*=tp*fd;
+c*=1.-.38*st;c=mix(c,c*vec3(.55,.45,.36),rg*.7);c=mix(c,c*1.6+vec3(.03,.022,.014),sc*.55);
+diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);obD_=mix(1.,(1.-.3*st)*(1.-.35*rg)*(1.+.2*sc),texN);obS_=st*texN;obR_=sc*texN;obP_=mix(1.,(.30+.22*n3(vWp*3.1+8.))*(1.+.9*st)*(1.-.5*sc),texN);}
+#endif`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,clamp(.62+.22*(n3(vWp*3.3+5.)-.5)-.22*obS_+.25*obR_,.3,.95),texN);')
+    .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse*obD_+totalSpecular*obD_*obP_+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 코르크 상자·마개(c): 그림 없이 한 가지 색으로 칠한 덩어리 같던 것을, 알갱이가 보이는 코르크와 위에 앉은 먼지로
+  if (tex === 'c') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <map_fragment>', `#include <map_fragment>
+{float fd=smoothstep(4.,1.,length(vViewPosition)),g1=n3(vWp*420.),g2=n3(vWp*130.+3.),g3=n3(vWp*31.+7.),pore=smoothstep(.70,.86,n3(vWp*650.+11.))*fd;
+vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float tp=smoothstep(.6,.9,abs(wn_.y));
+vec3 c=diffuseColor.rgb*vec3(.96,1.04,.92)*mix(1.,(.80+.3*g1)*(.88+.24*g2),fd)*(.88+.24*g3)*(1.-.35*pore);
+c=mix(c,vec3(.24,.22,.19),tp*(.25+.3*n3(vWp*23.)));
+diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);}`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88+.1*n3(vWp*300.),texN);');
+  // 지하 벽(r)·궁륭 천장(q): 같은 벽돌 그림이 고르게 되풀이되던 것을, 자리마다 다른 색, 물 먹은 얼룩, 하얗게 핀 소금기, 등잔 위 그을음으로
+  // 석회칠(벽에 남은 회반죽)까지 칠한 뒤에 얹어, 물기와 그을음이 회반죽에도 같이 앉게 한다
+  if (tex === 'r' || tex === 'q') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float cwD_=1.;').replace('diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);', CELLAR[tex] + 'diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);')
+    .replace('#include <opaque_fragment>', 'outgoingLight*=cwD_;\n#include <opaque_fragment>');
 }
+// r: 바닥에서 60~90cm까지 물이 스며 어둡고 축축한 띠, 그 윗선에 하얀 소금 자국, 천장 가까이 그을음, 벽돌마다 다른 색
+// q: 넓게 번진 물 얼룩(어둡고 살짝 젖은 윤기), 그 사이 하얀 소금꽃, 두 전등 바로 위의 그을음
+const CELLAR = {
+  r: `{float big=n3(vWp*.7+2.)*.6+n3(vWp*2.3+5.)*.4,dl=.52+.42*n3(vec3((vWp.x+vWp.z)*1.1,0.,4.))+.12*n3(vWp*4.7)+.04*n3(vWp*19.);
+float dmp=smoothstep(dl+.05,dl-.1,vWp.y)*(.75+.25*n3(vWp*6.))*texN,tide=smoothstep(.028,.0,abs(vWp.y-dl-.02))*smoothstep(.42,.78,n3(vWp*13.))*(.4+.6*n3(vWp*85.))*texN,soot=smoothstep(1.75,2.3,vWp.y)*(.45+.55*n3(vWp*2.9+9.))*texN;
+float ton=mix(1.,.8+.4*big,texN);diffuseColor.rgb*=ton*(1.-.42*dmp)*(1.-.38*soot);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.39,.36),tide*.28);
+roughnessFactor=clamp(roughnessFactor-.22*dmp+.1*tide,.1,1.);cwD_=ton*(1.-.28*dmp)*(1.-.3*soot)*(1.+.08*tide);}
+`,
+  q: `{float big=n3(vWp*.8+1.)*.6+n3(vWp*2.6+7.)*.4,ton=.76+.44*big,wf=n3(vWp*1.3+3.)*.7+n3(vWp*5.+1.)*.3,wet=smoothstep(.56,.78,wf),salt=smoothstep(.45,.53,wf)*smoothstep(.6,.53,wf)*smoothstep(.4,.72,n3(vWp*23.+13.))*(.5+.5*n3(vWp*90.)),so=0.;
+for(int i=0;i<2;i++){vec2 d=vWp.xz-gLights[i].xz;so=max(so,smoothstep(1.25,.1,length(d*vec2(1.,1.3))));}so*=.6+.4*n3(vWp*4.+2.);
+vec3 c=diffuseColor.rgb*ton*(1.-.42*wet)*(1.-.5*so);c=mix(c,vec3(.44,.43,.40),salt*.32);
+diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor-.3*wet+.12*salt,.1,1.),texN);cwD_=mix(1.,ton*(1.-.3*wet)*(1.-.5*so),texN);}
+`,
+};
 
 // 판자에 쓰인 나무 그림을 판자 하나하나의 긴 쪽을 따라 다시 붙인다 (원래는 결이 판자를 가로질러 뭉개져 보였다)
 // 이어 붙은 점끼리 묶어 판자 하나를 찾고, 그 판자가 가장 길게 뻗은 방향으로 그림의 가로(나뭇결)를 맞춘다. 판자마다 그림 자리를 조금씩 비켜 똑같아 보이지 않게 한다
