@@ -17,11 +17,13 @@ export function mirrorCam(c, lv, cam, mat4, clip = lv) {
 // wtN: 이번에 더한 물빛(더 탁한 물, 수면 먼지 막)의 세기. 0이면 예전 물
 export function makeWater(C, cube, mirror, wtN = { value: 1 }) {
   const rt = mirror ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }) : null, mat4 = new THREE.Matrix4(), cam = new THREE.PerspectiveCamera(), own = [];
-  const u = { t: { value: 0 }, lv: { value: .1 }, live: { value: mirror ? 1 : 0 }, tR: { value: rt?.texture ?? null }, tC: { value: cube }, tm: { value: mat4 }, bMin: { value: new THREE.Vector3(...C.box[0]) }, bMax: { value: new THREE.Vector3(...C.box[1]) }, bPos: { value: C.probe }, L: { value: C.lights.slice(0, 2) }, bolt: { value: 0 }, wtN };
+  const u = { t: { value: 0 }, lv: { value: .1 }, live: { value: mirror ? 1 : 0 }, tR: { value: rt?.texture ?? null }, tC: { value: cube }, tm: { value: mat4 }, bMin: { value: new THREE.Vector3(...C.box[0]) }, bMax: { value: new THREE.Vector3(...C.box[1]) }, bPos: { value: C.probe }, L: { value: C.lights.slice(0, 2) }, bolt: { value: 0 }, wtN, pm: { value: 0 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
     vertexShader: 'varying vec3 w;varying vec4 q;uniform mat4 tm;void main(){w=(modelMatrix*vec4(position,1.)).xyz;q=tm*vec4(w,1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: `varying vec3 w;varying vec4 q;uniform float t,lv,live,bolt,wtN;uniform sampler2D tR;uniform samplerCube tC;uniform vec3 bMin,bMax,bPos,L[2];
+    fragmentShader: `varying vec3 w;varying vec4 q;uniform float t,lv,live,bolt,wtN,pm;uniform sampler2D tR;uniform samplerCube tC;uniform vec3 bMin,bMax,bPos,L[2];
 ${NOISE}
+float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec2 ring(vec2 p,float i){float T=2.6+i*.37,k=floor(t/T+i*.31),a=fract(t/T+i*.31);vec2 c=vec2(h(vec2(k,i))*7.-3.5,h(vec2(i,k+3.))*4.6-2.3);vec2 d=p-c;float r=length(d),R=a*.75;return d/max(r,.001)*sin((r-R)*62.)*exp(-pow((r-R)*17.,2.))*(1.-a)*(1.-a)*.17;}
 void main(){vec2 p=w.xz;float e=.02;vec2 a=p*3.1+vec2(t*.07,-t*.05),b=p*9.3+vec2(-t*.13,t*.10);
  vec2 g=vec2(n(a+vec2(e*3.,0.))-n(a),n(a+vec2(0.,e*3.))-n(a))*.30+vec2(n(b+vec2(.16,0.))-n(b),n(b+vec2(0.,.16))-n(b))*.055;{vec2 c=p*27.+vec2(t*.31,-t*.23);g+=vec2(n(c+vec2(.2,0.))-n(c),n(c+vec2(0.,.2))-n(c))*.022*smoothstep(6.,1.,distance(cameraPosition,w));}for(int i=0;i<7;i++)g+=ring(p,float(i));
@@ -35,11 +37,14 @@ void main(){vec2 p=w.xz;float e=.02;vec2 a=p*3.1+vec2(t*.07,-t*.05),b=p*9.3+vec2
  vec2 q2=abs(p)-vec2(bMax.x,bMax.z);float ed=-max(q2.x,q2.y);                                    // 벽에 몰린 거품과 마대 부스러기
  float sc=n(p*7.+vec2(t*.03,0.))*.6+n(p*23.-vec2(0.,t*.02))*.4,scum=smoothstep(.12,.0,ed-.10*(n(p*3.)-.35))*smoothstep(.38,.62,sc);
  vec2 cp=p*34.+vec2(t*.05,-t*.035)+n(p*2.)*3.,ci=floor(cp),cf=fract(cp)-.5;float cr=h(ci);cf+=(vec2(h(ci+3.),h(ci+5.))-.5)*.6;float an=cr*40.;cf=mat2(cos(an),-sin(an),sin(an),cos(an))*cf;float fleck=step(.80,cr)*smoothstep(.22,.12,length(cf*vec2(1.,2.6)))*smoothstep(.50,.72,n(p*.9+4.));float top=clamp(scum*.62+fleck*.8,0.,.9);
+ float vis=1.;if(pm>0.){float pd=n3(vec3(p*1.5,3.))*.65+n3(vec3(p*4.7,8.))*.35,fd=smoothstep(3.5,1.2,distance(cameraPosition,w)),pe=pd+(n3(vec3(p*24.,2.))-.5)*.05+(n3(vec3(p*85.,4.))-.5)*.022*fd,mk=smoothstep(-.006,.002,pe-.505);
+  vis=mix(1.,mk*wtN,pm);A=mix(A,.16*silt,pm);F=min(1.,F+4.*mk*(1.-mk)*.3*pm);top*=1.-.6*pm;}
  vec3 col=r*F+mud*A*(1.-F);float al=F+(1.-F)*A;col=mix(col,mix(vec3(.10,.092,.070),vec3(.085,.060,.032),fleck)*l,top);al=mix(al,1.,top);
- gl_FragColor=vec4(col,al);}` });
+ gl_FragColor=vec4(col,al)*vis;}` });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(C.half[0] * 2, C.half[2] * 2), m); o.rotation.x = -Math.PI / 2; o.renderOrder = 1; own.push(m, o.geometry); if (rt) own.push(rt);
   return { mesh: o, own, u, size(w, h) { rt?.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); },
-    set(v) { u.lv.value = Math.max(0, v); o.position.y = v; o.visible = v > .001; },
+    // 물이 바닥 아래로 빠지면(pm=1) 바닥 웅덩이 자리(바닥 셰이더와 같은 무늬)에만 얇은 물 표면을 남겨 방이 비치게 한다
+    set(v) { u.lv.value = Math.max(0, v); u.pm.value = Math.min(1, Math.max(0, (.012 - v) / .012)); o.position.y = Math.max(v, .005); o.visible = v > .001 || u.pm.value > 0; },
     // 물 아래에서 올려다본 카메라로 방을 한 번 더 그린다
     render(renderer, scene, c, on) {
       u.live.value = rt && on ? 1 : 0; if (!rt || !on || !o.visible) return; mirrorCam(c, o.position.y, cam, mat4);
