@@ -127,7 +127,7 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : '';
       if (tex === 'v') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
@@ -151,19 +151,35 @@ export function createGame(canvas, moving = () => true) {
   gltf.scene.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = o.name !== 'window_pane'; o.receiveShadow = true; } });
 
   // ---- 창밖: 비 내리는 항구 ----
+  // 유리(wN): 빗방울의 어두운 테두리와 작은 빛점, 구불구불 흘러내리는 물줄기, 안쪽 아래와 모서리의 김서림, 손전등을 비추면 유리 먼지와 물방울이 반짝인다
   const pane = parts.window_pane, rain = new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 }, bolt: { value: 0 }, sea: { value: harbor }, side: { value: C.sea }, open: { value: C.open ?? 0 }, sig: { value: 0 }, sail: { value: 0 }, dawn: { value: 0 }, pol: { value: new THREE.Vector3() }, lens: { value: 0 }, shp: { value: ship } }, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 u;varying vec3 w;uniform float t,bolt,side,open,sig,sail,dawn,lens;uniform vec3 pol;uniform sampler2D sea,shp;
+    uniforms: { t: { value: 0 }, bolt: { value: 0 }, sea: { value: harbor }, side: { value: C.sea }, open: { value: C.open ?? 0 }, sig: { value: 0 }, sail: { value: 0 }, dawn: { value: 0 }, pol: { value: new THREE.Vector3() }, lens: { value: 0 }, shp: { value: ship }, wN: TEXN, tk: { value: 0 }, tp: { value: new THREE.Vector3() }, td: { value: new THREE.Vector3(0, 0, -1) } }, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 u;varying vec3 w;uniform float t,bolt,side,open,sig,sail,dawn,lens,wN,tk;uniform vec3 pol,tp,td;uniform sampler2D sea,shp;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.;
+void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.,rim=0.,spc=0.,rv=0.,rvE=0.;
  for(int s=0;s<3;s++){float sc=9.+8.*float(s);vec2 g=vec2(p.x*sc*1.5,p.y*sc*.55);float col=floor(g.x);float sp=.10+.35*h(vec2(col,s));g.y+=t*sp*(h(vec2(col,9.))>.45?1.:.06)+h(vec2(col,7.))*9.;vec2 id=floor(g),f=fract(g)-.5;
-  float r=h(id+float(s)*17.);if(r>.62){f.x+=(h(id+3.)-.5)*.5+.05*sin(f.y*9.+r*20.);trail=max(trail,smoothstep(.10,.03,abs(f.x))*smoothstep(-.1,.45,f.y));f.y*=1.6;float R=.045+.085*h(id+5.);float d=length(f*vec2(1.,1.+.3*sin(r*9.)));float k=smoothstep(R,R*.35,d);off+=f*k*1.3;wet=max(wet,k);}}
- vec2 q=p*vec2(74.,49.),qi=floor(q),qf=fract(q)-.5;float qr=h(qi);qf+=(vec2(h(qi+1.),h(qi+2.))-.5)*.5;float mk=qr>.45?smoothstep(.10+.16*h(qi+4.),.04,length(qf)):0.;off+=qf*mk*.5;wet=max(wet,mk*.8);
+  float r=h(id+float(s)*17.);if(r>.62){f.x+=(h(id+3.)-.5)*.5+.05*sin(f.y*9.+r*20.);trail=max(trail,smoothstep(.10,.03,abs(f.x))*smoothstep(-.1,.45,f.y));f.y*=1.6;float R=.045+.085*h(id+5.);float d=length(f*vec2(1.,1.+.3*sin(r*9.)));float k=smoothstep(R,R*.35,d);off+=f*k*1.3;wet=max(wet,k);rim=max(rim,smoothstep(R*1.02,R*.84,d)*smoothstep(R*.45,R*.9,d)*(.3+.7*smoothstep(R*.3,-R*.6,f.y)));spc=max(spc,smoothstep(R*.30,R*.08,length(f-vec2(-.28,.34)*R)));}}
+ vec2 q=p*vec2(74.,49.),qi=floor(q),qf=fract(q)-.5;float qr=h(qi);qf+=(vec2(h(qi+1.),h(qi+2.))-.5)*.5;float mk=qr>.45?smoothstep(.10+.16*h(qi+4.),.04,length(qf)):0.;off+=qf*mk*.5;wet=max(wet,mk*.8);rim=max(rim,mk*(1.-mk)*1.2);
+ for(int i=0;i<8;i++){float fi=float(i),x0=.04+.92*h(vec2(fi,3.1)),top=.30+.65*h(vec2(fi,8.3)),on=step(h(vec2(fi,1.7)),.75)*wN;
+  float wob=(n(vec2(p.y*3.5,fi*7.))-.5)*.035+(n(vec2(p.y*15.,fi*3.))-.5)*.004,wd=.0030+.0018*n(vec2(p.y*6.,fi*5.)),dx=p.x-x0-wob;
+  float r=on*smoothstep(wd,wd*.25,abs(dx))*smoothstep(top,top-.05,p.y),bd=on*smoothstep(.0062,.0042,length(vec2(dx,(p.y-top+.004)*.66)));
+  rv=max(rv,max(r,bd));rvE=max(rvE,r*smoothstep(.1,.9,-dx/wd));off.x+=clamp(dx/wd,-1.,1.)*r*.08;off+=vec2(dx,(p.y-top+.004)*.66)*bd*9.;}
+ wet=max(wet,rv*.9);
  float gap=max(open,side<0.?step(w.y,1.163):0.);off*=1.-gap;wet*=1.-gap;trail*=1.-gap;
  vec3 d=normalize(w-cameraPosition),wp=w;d.x*=side;wp.x*=side;d.zy-=off*vec2(-1.,1.)*.55;float k=(-12.-wp.x)/min(d.x,-.05);vec3 Q=wp+d*k;Q.z=mix(-Q.z,Q.z,step(0.,side));vec2 s=vec2(.5+.5*(-Q.z-.5)/9.1/1.75,.5+.5*(Q.y-1.6)/9.1);s=clamp(s,.004,.996);s.y=1.-s.y;
  float clear=max(max(wet,trail*.85),.22+.34*n(p*vec2(4.,3.)));clear=max(clear,gap);float br=mix(.0095,.0006,clear);vec3 c=vec3(0.);float tw=0.;for(int i=0;i<14;i++){float fi=float(i),a=fi*2.39996;vec2 o=vec2(cos(a)*.571,sin(a))*sqrt((fi+.5)/14.)*br;vec3 e=textureLod(sea,clamp(s+o,.004,.996),mix(2.3,.0,clear)).rgb;c+=e;tw+=1.;}c=pow(c/tw,vec3(1.15));c*=1./(1.+.55*max(0.,dot(c,vec3(.33))-.10)*4.);c+=textureLod(sea,s,6.2).rgb*.10*(1.-clear);
  c*=3.0;if(side<0.)c=pow(c,vec3(1.7))*vec3(.40,.39,.41);else if(open<.5)c=pow(c,vec3(1.32))*vec3(.74,.78,.86);c+=wet*vec3(.010,.013,.018);float edge=smoothstep(.0,.05,p.y)*smoothstep(0.,.02,p.x)*smoothstep(1.,.98,p.x);c*=.55+.45*edge;
+ if(open<.5&&wN>0.){   // glass: drop rims, running rivulets, inner condensation low and in the corners, and the torch caught in the glass and the drops
+  float g1=wN*(1.-gap);c*=(1.-.34*rim*g1)*(1.-.12*rv*g1);c+=rvE*g1*vec3(.010,.009,.007);
+  float cn=clamp(smoothstep(.34,.0,p.y)*.85+smoothstep(.09,.0,min(p.x,1.-p.x))*.45+smoothstep(.95,1.,p.y)*.18,0.,1.)*(.45+.55*n(p*vec2(16.,10.)))*(.85+.15*h(floor(p*vec2(700.,460.))));
+  float ds=.35+.65*n(p*vec2(2.5,30.)+vec2(0.,p.x*4.));
+  vec3 V=normalize(cameraPosition-w),dp1=dFdx(w),dp2=dFdy(w),N=normalize(cross(dp1,dp2));N*=sign(dot(N,V));
+  vec2 du1=dFdx(p),du2=dFdy(p);vec3 a1=cross(dp2,N),a2=cross(N,dp1),Tu=a1*du1.x+a2*du2.x,Tv=a1*du1.y+a2*du2.y;float iv=inversesqrt(max(max(dot(Tu,Tu),dot(Tv,Tv)),1e-20));
+  vec3 Nd=normalize(N-(Tu*off.x+Tv*off.y)*iv*2.2),L=tp-w;float dl=length(L);L/=dl;float sp=smoothstep(.78,.96,dot(-L,td))*tk/(1.+dl*dl);
+  float dw=max(wet,rv),gl=pow(max(dot(Nd,normalize(L+V)),0.),mix(3000.,160.,dw))*(.35+.65*dw);
+  c=mix(c,c*.64+vec3(.011,.009,.007),cn*g1*.7);
+  c+=g1*(sp*(cn*vec3(1.,.93,.82)*.015+ds*.0012+gl*vec3(1.,.96,.9)*.6)+spc*vec3(.040,.034,.027)*(1.+sp*.6));}
  if(open>.5){   // 유리가 없는 쇠창살 너머: 배의 등불, 빗줄기, 새벽빛과 경광등
   vec2 A=vec2(1.75,1.),b=(s-vec2(.4835-sail*.13,.478))*A*2.;float d2=dot(b,b);vec3 S=vec3(1.,.80,.46);c=pow(c*.54,vec3(1.36));
   {vec2 k=vec2(.78,.40)+b/vec2(.42,.21)+vec2(0.,.004*sin(t*.7)*(b.x/.42+.3));vec4 q=k.x>0.&&k.x<1.&&k.y>0.&&k.y<.775?textureLod(shp,vec2(k.x,k.y),1.1):vec4(0.);q.a*=1.-smoothstep(.0052,.0040,abs(s.x-.3975))*step(.30,s.y);vec3 fog=textureLod(sea,vec2(s.x,.50),6.).rgb*.55;vec3 sc=(q.rgb/max(q.a,.01))*1.5;float ht=smoothstep(.62,.775,k.y);sc=mix(sc,fog*.8,.24+.30*sail+.34*ht);
@@ -241,7 +257,16 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const ck = document.createElement('canvas'); ck.width = ck.height = 256; { const x = ck.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
     const g = x.createRadialGradient(128, 128, 0, 128, 128, 124); for (const [a, c] of [[0, '#fffdf6'], [.15, '#fff4dc'], [.28, '#b9a988'], [.42, '#75684f'], [.56, '#5a4f3c'], [.68, '#4c4334'], [.77, '#3b3428'], [.85, '#28231b'], [.92, '#15120e'], [.97, '#080705'], [1, '#000']]) g.addColorStop(a, c); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill();
-    x.globalCompositeOperation = 'multiply'; x.globalAlpha = .16; for (const [r, w, c, ox, oy] of [[44, 5, '#bdb7aa', 126, 129], [67, 4, '#cdc8be', 129, 127], [94, 7, '#c2bcb0', 127, 130]]) for (let k = 0; k < 7; k++) { x.strokeStyle = c; x.lineWidth = w * (.5 + k * .75); x.beginPath(); x.ellipse(ox, oy, r, r * .965, .4, 0, 7); x.stroke(); } x.globalAlpha = 1; }
+    x.globalCompositeOperation = 'multiply'; x.globalAlpha = .16; for (const [r, w, c, ox, oy] of [[44, 5, '#bdb7aa', 126, 129], [67, 4, '#cdc8be', 129, 127], [94, 7, '#c2bcb0', 127, 130]]) for (let k = 0; k < 7; k++) { x.strokeStyle = c; x.lineWidth = w * (.5 + k * .75); x.beginPath(); x.ellipse(ox, oy, r, r * .965, .4, 0, 7); x.stroke(); }
+    // 낡은 손전등 반사갓: 한가운데 필라멘트 그림자, 반사갓이 고르지 않아 생긴 얼룩과 동심원 긁힘, 렌즈에 앉은 흐릿한 먼지, 가장자리로 갈수록 누래지는 빛. 밝기의 큰 틀은 그대로 둔다
+    let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, blob = (cx, cy, s, rot, sy, stops) => { const q = x.createRadialGradient(0, 0, 0, 0, 0, s); for (const [o, c] of stops) q.addColorStop(o, c); x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(1, sy); x.fillStyle = q; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill(); x.restore(); };
+    x.globalAlpha = 1; blob(129, 127, 19, 0, 1, [[0, '#c9c2b5'], [.6, '#ebe6de'], [1, '#ffffff']]);
+    for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 92, s = 6 + rnd() * 22; blob(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, s, a, .45 + rnd() * .5, [[0, `rgba(200,189,170,${(.35 + rnd() * .4).toFixed(2)})`], [1, 'rgba(255,255,255,0)']]); }
+    for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, r = 10 + rnd() * 62; blob(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 3 + rnd() * 6, 0, 1, [[0, 'rgba(160,150,136,.85)'], [.7, 'rgba(200,192,178,.5)'], [1, 'rgba(255,255,255,0)']]); }
+    x.globalAlpha = .3; x.strokeStyle = '#bdb4a4'; x.lineWidth = 1.4; for (let i = 0; i < 8; i++) { const r = 18 + rnd() * 84, a = rnd() * 6.283; x.beginPath(); x.arc(128, 128, r, a, a + .3 + rnd() * .9); x.stroke(); }
+    x.globalAlpha = 1; const wm = x.createRadialGradient(128, 128, 28, 128, 128, 124); wm.addColorStop(0, '#ffffff'); wm.addColorStop(.5, '#fff4e4'); wm.addColorStop(1, '#ffe3c4'); x.fillStyle = wm; x.fillRect(0, 0, 256, 256);
+    x.globalCompositeOperation = 'screen'; x.globalAlpha = .035; x.strokeStyle = '#fff0d6'; for (let k = 0; k < 6; k++) { x.lineWidth = 3 + k * 3; x.beginPath(); x.ellipse(128, 128, 33, 32, 0, 0, 7); x.stroke(); }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }
   const torch = new THREE.SpotLight(0xfff4e4, 0, 12, .56, .42, 2); torch.map = new THREE.CanvasTexture(ck); torch.castShadow = true; torch.shadow.mapSize.setScalar(touch ? 1024 : 2048); torch.shadow.camera.near = .12; torch.shadow.camera.far = 9; torch.shadow.bias = -.0006; torch.shadow.normalBias = .006; torch.shadow.radius = 2.5;
   const bounce = new THREE.PointLight(0xffdfb8, 0, 5, 2); 
   // 부드러운 그림자 계산이 이 기기에서 제대로 도는지 작은 장면으로 먼저 재 본다. 빛이 전부 그늘로 계산되는 브라우저에서는 손전등이 꺼진 듯 보이므로 다른 방식의 그림자로 바꾼다
@@ -339,7 +364,7 @@ a=mix(a,a*a*(3.-2.*a),.55);float l=dot(a,vec3(.3,.6,.1));a=mix(vec3(l),a,1.10);a
     },
     setPower: on => { cur.scene.environment = on ? cur.envs.on : cur.envs.off; },
     torch: T, torchTick, focus(d, ap) { if (!cur) return; cur.dof.uniforms.f.value = d; cur.dof.uniforms.ap.value = lite ? 0 : ap; }, lite(v) { lite = v; torch.castShadow = !v; AOU.on = !v; },
-    render(t) { if (!cur) return; const { rain, dust, dof, C, W } = cur; if (T.k > .01 && (T.old.distanceToSquared(torch.target.position) + T.oldP.distanceToSquared(torch.position) > 1e-7 || moving())) { renderer.shadowMap.needsUpdate = true; T.old.copy(torch.target.position); T.oldP.copy(torch.position); } rain.uniforms.t.value = t; dust.uniforms.t.value = t; grade.uniforms.t.value = t % 10;
+    render(t) { if (!cur) return; const { rain, dust, dof, C, W } = cur; if (T.k > .01 && (T.old.distanceToSquared(torch.target.position) + T.oldP.distanceToSquared(torch.position) > 1e-7 || moving())) { renderer.shadowMap.needsUpdate = true; T.old.copy(torch.target.position); T.oldP.copy(torch.position); } rain.uniforms.t.value = t; rain.uniforms.tp.value.copy(torch.position); rain.uniforms.td.value.copy(T.dir); rain.uniforms.tk.value = torch.intensity; dust.uniforms.t.value = t; grade.uniforms.t.value = t % 10;
       if (C.dir === 'c') { const S = G.sea, U = rain.uniforms, a = Math.sin(t * 7.5) > 0 ? 1 : 0, k = S.police * (Math.sin(t * 15) > -.3 ? 1 : .25); U.sig.value = S.sig; U.sail.value = S.off; U.dawn.value += (S.dawn - U.dawn.value) * .02; U.lens.value = cur.lensK.v = cur.lensK.v + (G.lens - cur.lensK.v) * .4; U.pol.value.set(a * k * 1.0, .04 * k, .05 * k + (1 - a) * k * .95); cur.lcT.set(S.police ? .25 + a * 1.5 : 1 + .15 * S.dawn, S.police ? .28 : 1 - .10 * S.dawn, S.police ? .35 + (1 - a) * 2 : 1 - .28 * S.dawn); if (S.police) W.D = k * .20; cur.steam.u.t.value = t; cur.steam.u.k.value = G.steam; cur.steam.mesh.visible = G.steam > 0; cur.sg.uniforms.t.value = t; cur.sg.uniforms.off.value = G.glassOff; cur.sg.uniforms.fl.value = 1 + (W.flick - 1) * .4; cur.water.u.t.value = t; cur.cs.set(t % 1000, cur.water.u.lv.value); cur.water.u.bolt.value = W.C; }
       if (cur.smoke) { const u = cur.smoke.u, k = G.smoke; cur.smoke.mesh.visible = k > .004; u.t.value = t; u.k.value = k; u.amb.value.setRGB(1, .84, .62).multiplyScalar(.008 * W.A * W.flick + .085 * W.B).add(c0.setRGB(.6, .7, .9).multiplyScalar(.25 * W.C)); u.tp.value.copy(torch.position); u.td.value.copy(T.dir); u.tc.value.setRGB(1, .95, .86).multiplyScalar(torch.intensity * .0022); }
       cur.applyWeights(); cur.water?.render(renderer, cur.scene, camera, !lite); cur.mirror?.render(camera, !lite && G.fx.mirror > 0);
@@ -500,6 +525,15 @@ float stn=smoothstep(.6,.78,n3(vWp*7.+5.)*.7+n3(vWp*40.)*.3);
 vec3 c=diffuseColor.rgb*vec3(.84,.74,.58)*(.88+.24*n3(vWp*3.));c=mix(c,c*vec3(.82,.74,.6),stn*.55);
 afK_=texN*fab;diffuseColor.rgb=mix(diffuseColor.rgb,c,afK_);afD_=mix(1.,.56*(1.-.5*grime)*(1.-.15*stn),afK_);}`)
     .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse*afD_+totalSpecular*mix(1.,afD_,.5)+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 작업실 자루(j): 갓 받은 듯 고르고 밝던 마대를, 바닥에 닿은 아래쪽은 습기와 흙으로 거뭇하게, 윗면에는 먼지, 군데군데 생두 기름이 밴 얼룩과 굵기가 다른 올. 찍힌 글씨는 살짝만 바래게 (지하의 표시 자루는 건드리지 않는다)
+  if (tex === 'j') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float jkD_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
+{vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float up=smoothstep(.35,.9,wn_.y),lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+float low=smoothstep(.42,.02,vWp.y)*(.55+.45*n3(vWp*9.)),stn=smoothstep(.52,.78,n3(vWp*6.+3.)*.65+n3(vWp*31.)*.35);
+float dst=up*smoothstep(.15,.5,vWp.y)*(.45+.55*n3(vWp*23.)),fib=n3(vWp*vec3(150.,38.,150.)),ink=smoothstep(.13,.07,lu)*smoothstep(.55,.8,n3(vWp*45.));
+vec3 c=diffuseColor.rgb*vec3(.94,.85,.68)*(.84+.32*fib)*(.9+.2*n3(vWp*2.5));c+=ink*vec3(.035,.028,.018);
+c=mix(c,c*vec3(.66,.52,.37),stn*.75);c=mix(c,c*vec3(.50,.42,.33),low*.85);c=mix(c,vec3(.31,.29,.25)*lu*2.1,dst*.5);
+diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);jkD_=mix(1.,.76*(1.-.38*low)*(1.-.22*stn),texN);}`)
+    .replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalSpecular)*jkD_+totalEmissiveRadiance;\n#include <opaque_fragment>');
   // 로스터 쇠붙이(x): 새 물건처럼 하얗게 빛나던 반달 판·냉각판 테두리·젓는 팔을, 드럼 앞판 가운데는 열에 그을려 갈색으로, 콩 나오는 문 아래로는 기름이 흘러내린 줄, 냉각판 둘레는 은겨 먼지와 커피 기름때로. 로스터 둘레 1m 안에만
   if (tex === 'x') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float rxD_=1.,rxP_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
 {float rg=step(length(vWp.xz-vec2(.85,-.75)),1.05)*step(vWp.y,2.3)*texN;
