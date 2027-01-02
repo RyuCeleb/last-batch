@@ -127,7 +127,7 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? (dir === 'b' && g === 'mover' ? 'n' : dir === 'b' && g === 'furn' ? 'i' : dir === 'b' && g === 'shell' ? 'bt' : 'v') : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : (dir === 'c' && g === 'pipes' && (base === 'rust' || base === 'rustd')) ? 'u' : (dir === 'c' && g === 'pipes' && base === 'gpipe') ? 'y' : (base === 'C_rug' && dir === 'b') ? 'l' : (base === 'parquet' && dir === 'b') ? 'h' : (base === 'floor' && dir === 'a') ? 'd' : (dir === 'b' && /^(book_encyclopedia_set_01_(cover|paper)|bookc_[a-z]+|pages|C_spines|C_spine_[a-z]+)$/.test(base)) ? 'z' : (base === 'brick' && dir === 'a') ? 'a' : (base === 'wallpaper' && dir === 'b') ? 'b' : (base === 'darkwood' && dir === 'a') ? 'dw' : (base === 'velvet' && dir === 'b') ? 'cv' : (base === 'wooden_barrels_01_barrel01' && dir === 'c') ? 'br' : ((base === 'sack' || base === 'twine') && dir === 'c') ? 'sw' : ((base === 'C_sprint_0' || base === 'C_sprint_1') && dir === 'c') ? 'sp' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? (dir === 'b' && g === 'mover' ? 'n' : dir === 'b' && g === 'furn' ? 'i' : dir === 'b' && g === 'shell' ? 'bt' : 'v') : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : (dir === 'c' && g === 'pipes' && (base === 'rust' || base === 'rustd')) ? 'u' : (dir === 'c' && g === 'pipes' && base === 'gpipe') ? 'y' : (base === 'C_rug' && dir === 'b') ? 'l' : (base === 'parquet' && dir === 'b') ? 'h' : (base === 'floor' && dir === 'a') ? 'd' : (dir === 'b' && /^(C_spines|book_encyclopedia_set_01_cover)$/.test(base)) ? 'zs' : (dir === 'b' && /^(book_encyclopedia_set_01_(cover|paper)|bookc_[a-z]+|pages|C_spines|C_spine_[a-z]+)$/.test(base)) ? 'z' : (base === 'brick' && dir === 'a') ? 'a' : (base === 'wallpaper' && dir === 'b') ? 'b' : (base === 'darkwood' && dir === 'a') ? 'dw' : (base === 'velvet' && dir === 'b') ? 'cv' : (base === 'wooden_barrels_01_barrel01' && dir === 'c') ? 'br' : ((base === 'sack' || base === 'twine') && dir === 'c') ? 'sw' : ((base === 'C_sprint_0' || base === 'C_sprint_1') && dir === 'c') ? 'sp' : '';
       if (tex === 'v' || tex === 'i' || tex === 'n' || tex === 'bt') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
@@ -579,11 +579,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);jkD_=mix(1.,.76*(1.-.38*low)*(1.-.
   if (tex === 'd') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float fdR_=0.;float sgD_(vec2 p,vec2 a,vec2 b){vec2 ab=b-a;float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);return length(p-a-ab*t);}').replace('#include <map_fragment>', '#include <map_fragment>\n' + FLOOR_A)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+fdR_,.05,1.);');
   // 서재 책장 먼지(n: 밀리는 책장, i: 옆 책장, z: 책): 새것처럼 깨끗하던 선반 판과 책 윗면에 회색 먼지, 책등과 선반 앞 모서리에는 옅은 먼지 막
-  if (tex === 'n' || tex === 'i' || tex === 'z' || tex === 'bt') {
+  if (tex === 'n' || tex === 'i' || tex === 'z' || tex === 'zs' || tex === 'bt') {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl_;').replace('#include <project_vertex>', '#include <project_vertex>\nvRl_=mat3(modelMatrix)*transformed;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl_;uniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (tex === 'z' ? DUST('.8', '.15', 'step(vWp.z,-1.55)') : tex === 'bt' ? DUST('.6', '.04', '1.') : DUST('.75', '.15', tex === 'n' ? '1.' : 'step(vWp.x,-.5)*step(vWp.z,-1.6)*step(.05,vWp.y)')));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRl_;uniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (tex === 'zs' ? SUNF : '') + (tex === 'z' || tex === 'zs' ? DUST('.8', '.15', 'step(vWp.z,-1.55)') : tex === 'bt' ? DUST('.6', '.04', '1.') : DUST('.75', '.15', tex === 'n' ? '1.' : 'step(vWp.x,-.5)*step(vWp.z,-1.6)*step(.05,vWp.y)')));
     // 책: 손전등을 코앞에 대면 흰 책등이 하얗게 타 버리던 것을, 밝은 곳만 부드럽게 눌러 결이 남게
-    if (tex === 'z') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{float lu_=dot(outgoingLight,vec3(.2126,.7152,.0722));if(lu_>.8)outgoingLight*=mix(1.,(.8+1.*(1.-exp(-(lu_-.8))))/lu_,texN);}\n#include <opaque_fragment>');
+    if (tex === 'z' || tex === 'zs') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{float lu_=dot(outgoingLight,vec3(.2126,.7152,.0722));if(lu_>.8)outgoingLight*=mix(1.,(.8+1.*(1.-exp(-(lu_-.8))))/lu_,texN);}\n#include <opaque_fragment>');
   }
   // 서재 벽지(b): 고르게 칠한 듯하던 녹색 벽지에, 천장과 창 위에서 스며 내려온 물 얼룩(누런 속, 갈색 테두리, 안쪽의 옅은 테), 폭 53cm 벽지 이음매와 젖은 곳에서 들뜬 이음매, 작은 물집
   // 서재 커튼(cv): 해가 드는 창 쪽 가장자리와, 주름 가운데 창을 향한 면이 바래 먼지빛 분홍갈색이 되었다. 창을 등진 면은 짙은 빨강이 남는다
@@ -594,8 +594,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);jkD_=mix(1.,.76*(1.-.38*low)*(1.-.
   if (tex === 'cv') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + CURT);
   if (tex === 'b') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WALLP);
   // 작업실 창틀(dw, 창 둘레만): 반들반들 고르던 갈색 칠이, 잘게 금 가고 군데군데 벗겨져 잿빛 맨 나무가 드러난다(창턱과 아래 가로대일수록 심하게). 창살이 만나는 자리의 못머리에서 녹물이 아래로 흘렀다
-  if (tex === 'dw') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float dwR_=0.;').replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAME)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88,dwR_);');
+  // 빗물 얼룩: 유리에 맺힌 물이 흘러내려 고이는 유리 밑 가로대 윗면과 그 아래 창턱에, 마른 물자국 테가 겹겹이 남고 젖었던 자리는 거뭇하게 바랬다. 벗겨진 맨 나무는 잿빛으로 삭았다. 유리 가장자리와 창살 밑 구석엔 검은 곰팡이 점, 가로대 앞면과 창턱 코끝엔 물이 타고 내린 줄, 창살 밑동엔 물을 빨아올린 거뭇한 띠
+  if (tex === 'dw') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float dwR_=0.,dwMo_=0.,dwS_=0.,dwSt_=0.,dwRg_=0.,dwWb_=0.,dwSl_=0.,dwDr_=0.,dwWk_=0.,dwCh_=0.;vec3 dwG_=vec3(0.);').replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAME)
+    .replace('diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);', 'diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);{vec3 c_=diffuseColor.rgb;c_=mix(c_,vec3(.15,.142,.128)*dwG_,dwWb_*.9);c_=mix(c_,c_*.55,dwCh_*max(dwSt_,dwWb_));c_=mix(c_,max(c_,vec3(.14,.13,.115)),dwSt_*(1.-dwCh_)*.5);c_=mix(c_,vec3(.27,.25,.21),dwRg_*.8);c_=mix(c_,vec3(.24,.225,.2),dwSl_*.6);c_=mix(c_,max(c_,vec3(.17,.16,.14)),dwDr_*.7);c_=mix(c_,max(c_,vec3(.13,.122,.108)),dwWk_*.6);c_=mix(c_,vec3(.028,.03,.024),dwMo_);diffuseColor.rgb=c_;}')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88,dwR_);')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=1.-.85*dwS_;material.specularF90*=1.-.85*dwS_;');
   // 작업실 벽돌(a): 새로 회칠한 듯 고르게 희던 북쪽 벽에, 수십 년 볶은 연기가 남긴 그을음. 천장 밑 띠, 로스터 뒤에서 위로 번진 연기 자국, 드럼과 버너 뒤의 짙은 얼룩
   if (tex === 'a') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float sbD_=1.,sbR_=0.;').replace('#include <map_fragment>', '#include <map_fragment>\n' + SOOT)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+sbR_,.05,1.);')
@@ -628,11 +631,21 @@ const WICK = `{float lw=cs.y;if(lw>.02){float dh=vWp.y-lw,wk=.045+.06*n3(vec3((v
  diffuseColor.rgb*=1.-.5*band;roughnessFactor=mix(roughnessFactor,max(.07,roughnessFactor-.45),band);
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.64,.5)+vec3(.010,.011,.006),sub*(.3+.4*dep));roughnessFactor=mix(roughnessFactor,max(.2,roughnessFactor-.25),sub*.6);}}
 `;
+// 지하 벽 물때 줄(r): 예전에 물이 차올랐다 빠진 높이마다 수평으로 곧은 갈색 물때 줄이 남고, 그 바로 위엔 허연 소금기 테, 아래론 얼룩이 옅게 번진다. 물은 평평하니 세 줄 모두 방 어디서나 같은 높이, 군데군데 끊겨 있다.
 const CELLAR = {
   r: `{float big=n3(vWp*.7+2.)*.6+n3(vWp*2.3+5.)*.4,dl=.52+.42*n3(vec3((vWp.x+vWp.z)*1.1,0.,4.))+.12*n3(vWp*4.7)+.04*n3(vWp*19.);
 float dmp=smoothstep(dl+.05,dl-.1,vWp.y)*(.75+.25*n3(vWp*6.))*texN,tide=smoothstep(.028,.0,abs(vWp.y-dl-.02))*smoothstep(.42,.78,n3(vWp*13.))*(.4+.6*n3(vWp*85.))*texN,soot=smoothstep(1.75,2.3,vWp.y)*(.45+.55*n3(vWp*2.9+9.))*texN;
 float ton=mix(1.,.8+.4*big,texN);diffuseColor.rgb*=ton*(1.-.42*dmp)*(1.-.38*soot);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.39,.36),tide*.28);
-roughnessFactor=clamp(roughnessFactor-.22*dmp+.1*tide,.1,1.);cwD_=ton*(1.-.28*dmp)*(1.-.3*soot)*(1.+.08*tide);}
+roughnessFactor=clamp(roughnessFactor-.22*dmp+.1*tide,.1,1.);cwD_=ton*(1.-.28*dmp)*(1.-.3*soot)*(1.+.08*tide);
+{vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float vf=smoothstep(.5,.25,abs(wn_.y)),sl=vWp.x+vWp.z,fw=fwidth(vWp.y)+.0006,sc=0.,mn=0.,bl=0.;
+for(int i=0;i<3;i++){float fi=float(i),H=i==0?.37:i==1?.6:.845,S=i==0?.6:i==1?1.:.5;
+ float br=smoothstep(.3,.52,n3(vec3(sl*2.4,fi*7.,2.))*.75+n3(vec3(sl*9.,fi*5.,6.))*.25),th=.013+.016*n3(vec3(sl*14.,fi,8.))+.006*n3(vec3(sl*60.,fi,1.));
+ float y=vWp.y-H-.004*(n3(vec3(sl*23.,fi,4.))-.5);
+ sc=max(sc,S*br*smoothstep(th+fw,th-fw,abs(y+th*.35))*(.6+.4*n3(vec3(sl*80.,vWp.y*160.,fi))));
+ mn=max(mn,S*br*smoothstep(.009+.006*n3(vec3(sl*31.,fi,5.))+fw,.0,abs(y-th*.75-.006))*smoothstep(.4,.78,n3(vec3(sl*38.,vWp.y*70.,fi+3.))*.7+n3(vec3(sl*140.,vWp.y*200.,fi))*.3));
+ bl=max(bl,S*(.55+.45*br)*smoothstep(0.,-.003,y)*smoothstep(-.16-.08*n3(vec3(sl*5.,fi,9.)),-.005,y)*(.75+.25*n3(vec3(sl*30.,vWp.y*40.,fi))));}
+float fk=vf*texN;diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.46,.4),bl*fk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.018,.012)*(.7+.6*n3(vWp*40.)),sc*.93*fk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.385,.35),mn*.5*fk);
+roughnessFactor=clamp(roughnessFactor+.12*mn*fk-.06*sc*fk,.1,1.);}}
 `,
   q: `{float big=n3(vWp*.8+1.)*.6+n3(vWp*2.6+7.)*.4,ton=.76+.44*big,wf=n3(vWp*1.3+3.)*.7+n3(vWp*5.+1.)*.3,wet=smoothstep(.56,.78,wf),salt=smoothstep(.45,.53,wf)*smoothstep(.6,.53,wf)*smoothstep(.4,.72,n3(vWp*23.+13.))*(.5+.5*n3(vWp*90.)),so=0.;
 for(int i=0;i<2;i++){vec2 d=vWp.xz-gLights[i].xz;so=max(so,smoothstep(1.25,.1,length(d*vec2(1.,1.3))));}so*=.6+.4*n3(vWp*4.+2.);
@@ -715,6 +728,15 @@ if(on_>0.){float wb=.2*(n3(vec3(p_*1.2,1.))-.5);
 // 책장 먼지: 위를 향한 면에는 먼지가 두껍게(두께가 고르지 않게, 가까이서는 잔 알갱이와 보풀), 세운 면에는 옅게, 비스듬히 보면 더 희뿌옇게.
 // 무늬는 물건 기준 좌표(vRl_)로 그려서 책장이 밀리거나 책을 당겨도 먼지가 따라 움직인다.
 // 수수께끼 책도 다른 책과 똑같이 앉힌다: '손때가 고르게 앉았다'는 글과 맞고, 먼지로 따로 눈에 띄는 책이 생기지 않는다
+// 서재 책등 바램: 동쪽 창으로 들어온 햇빛에 오래 노출된 책등은 염료가 빠져 빨강은 분홍빛 도는 갈색, 파랑은 잿빛, 초록은 누런빛으로 옅어진다.
+// 창에 가까운 쪽(+x)과 윗단일수록 더 바래고, 책마다(그림 칸) 바랜 정도가 다르며, 금박 글씨도 함께 흐려진다. 항구 책(bookc_, C_spine_)은 건드리지 않는다.
+const SUNF = `{vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float spF=smoothstep(.2,.5,abs(wn_.z))*step(vWp.z,-1.55);
+ vec2 id=floor(vMapUv*vec2(16.,4.));float bk=h3(vec3(id*1.7+floor(vWp.x*3.),7.)),bk2=h3(vec3(id,floor(vWp.y*2.2)+3.));
+ float ex=smoothstep(-2.6,.4,vWp.x+.45*(vWp.y-1.1))*(.55+.45*smoothstep(.35,1.6,vWp.y));
+ float k=clamp(texN*spF*ex*(.1+1.1*smoothstep(.1,.8,bk))*(.8+.4*n3(vec3(vWp.x*9.,vWp.y*2.5,3.)))*(.85+.3*bk2)*(.8+.35*fract(vMapUv.y*4.)),0.,1.);
+ vec3 c=diffuseColor.rgb;float lu=dot(c,vec3(.3,.59,.11));vec3 f=mix(c,vec3(lu),.62);
+ f=f*vec3(1.14,1.,.72)+vec3(.1,.075,.04)+lu*vec3(.55,.42,.18);
+ diffuseColor.rgb=mix(c,f,k);}`;
 const DUST = (up, side, gate) => `{vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float up_=smoothstep(.55,.92,wn_.y),gt_=${gate};
  vec3 q_=vRl_;float lay=.6+.4*(n3(q_*8.+3.)*.6+n3(q_*27.+1.)*.4);
  float fa_=smoothstep(.25,.8,length(fwidth(q_*260.)));float gr_=mix(n3(q_*260.)*.65+n3(q_*820.)*.35,.5,fa_);
@@ -802,7 +824,26 @@ const FRAME = `{float on_=texN*step(vWp.x,-2.98)*step(.9,vWp.y)*step(vWp.y,2.62)
   nl=max(nl,smoothstep(.0045,.0028,length(d)));hl=max(hl,smoothstep(.013,.004,length(d)));
   rs=max(rs,smoothstep(.0045+.002*n3(vec3(d.y*60.,fi,1.)),.001,abs(d.x+.002*sin(d.y*70.+fi)))*step(d.y,-.002)*exp(d.y/ln_)*step(-.12,d.y));}
  vec3 rc=vec3(.30,.12,.045)*(.75+.5*n3(vWp*200.));c=mix(c,rc,(rs*.6+hl*(1.-nl)*.3)*vis);c=mix(c,vec3(.07,.045,.03),nl*vis);
- diffuseColor.rgb=c;dwR_=max(chip,max(rs,hl)*vis*.6);}}`;
+ float X=vWp.x,Y=vWp.y,Z=vWp.z,upF=step(.7,wN_.y),frF=step(.7,wN_.x),vtF=step(abs(wN_.y),.3);
+ float rT=upF*step(1.055,Y)*step(Y,1.08)*step(X,-3.135),sT=upF*step(1.005,Y)*step(Y,1.03)*step(-3.145,X),tT=upF*step(2.05,Y)*step(Y,2.08)*step(X,-3.2),hs=max(max(rT,sT),tT);
+ float mz=min(min(abs(Z+1.64),abs(Z+1.05)),min(min(abs(Z+.5),abs(Z-.05)),abs(Z-.64))),wr=0.,dr=0.,mo=0.;
+ if(hs>0.){vec2 P=vec2(Z,X);float fw2=max(fwidth(Z),fwidth(X))+.0005,st=0.,rg=0.;
+  if(sT>0.){for(int k=-1;k<2;k++){float ci=floor(Z/.16)+float(k),h1=h3(vec3(ci,3.,1.)),h2=h3(vec3(ci,5.,2.)),h4=h3(vec3(ci,7.,3.));
+    vec2 cc=vec2((ci+.2+.6*h1)*.16,-3.075+.05*(h2-.5));float r=.028+.05*h4,d=length((P-cc)*vec2(1.,1.25))+.024*(n3(vec3(P*16.,ci))-.5)+.011*(n3(vec3(P*52.,ci))-.5)+.004*(n3(vec3(P*170.,ci))-.5);
+    float on=step(.25,h2);st=max(st,on*smoothstep(r+fw2,r-fw2,d)*(.55+.45*h1));
+    rg=max(rg,on*max(smoothstep(.0035+fw2,.0,abs(d-r)),.55*smoothstep(.0025+fw2,.0,abs(d-r*.62-.004*h4))));}}
+  float g=X+3.265,E=.03+.02*n3(vec3(Z*18.,1.,4.))+.012*n3(vec3(Z*66.,2.,5.)),tr=max(rT,tT);
+  float wb=tr*smoothstep(E+fw2,E-fw2,g);st=max(st,wb);rg=max(rg,tr*smoothstep(.004+fw2,.0,abs(g-E)));
+  float sal=tr*smoothstep(.007+fw2,.0,abs(g-E-.007))*(.5+.5*n3(vec3(Z*90.,3.,3.)));
+  dwSt_=st*(.7+.3*n3(vec3(P*90.,4.)));dwRg_=rg;dwWb_=wb;dwSl_=sal;wr=max(st*.5,rg*.7);
+  mo=tr*smoothstep(.03,.0,g)*smoothstep(.55,.72,n3(vWp*310.))*(.45+.55*n3(vWp*26.))*(.6+.6*smoothstep(.1,.0,mz));}
+ float col=smoothstep(.5,.78,n3(vec3(Z*62.,1.,9.)))*(.5+.5*n3(vec3(Z*9.,2.,3.))),L=.012+.03*n3(vec3(Z*27.,4.,5.));
+ dr=frF*step(X,-3.12)*step(-3.16,X)*step(1.012,Y)*step(Y,1.07)*col*exp(-max(1.066-Y,0.)/L);
+ dr=max(dr,frF*step(-3.03,X)*step(Y,1.025)*smoothstep(.55,.8,n3(vec3(Z*48.,3.,8.)))*exp(-max(1.02-Y,0.)/(.008+.02*n3(vec3(Z*31.,6.,2.)))));
+ float wk=vtF*step(X,-3.145)*(step(1.06,Y)*smoothstep(.045+.035*n3(vec3(Z*24.,X*24.,6.)),.0,Y-1.065)+step(2.06,Y)*smoothstep(.03+.02*n3(vec3(Z*24.,X*24.,7.)),.0,Y-2.064)*.7);
+ dwDr_=dr;dwWk_=wk;dwCh_=chip;dwG_=vec3(.75+.5*n3(gv*2.+7.));
+ mo=max(mo,wk*smoothstep(.025,.0,abs(X+3.258))*smoothstep(.5,.7,n3(vWp*280.+4.)));dwMo_=mo*.85;dwS_=clamp(max(max(wr*1.4,dr),max(wk,mo)),0.,1.);
+ diffuseColor.rgb=c;dwR_=max(max(chip,max(rs,hl)*vis*.6),max(wr*1.6,max(dr,wk)*.8));}}`;
 
 // 지하 나무통: 바닥에 선 통(가운데 x -3.353, z -2.122, 몸통 높이 0~0.73). 테는 두 가닥씩 짝을 지어 감겨 있고 그 높이를 직접 재어 적었다
 const HOOP = `{vec2 d_=vWp.xz-vec2(-3.353,-2.122);float r_=length(d_),on_=texN*step(vWp.y,.745)*step(.2,r_);
