@@ -127,7 +127,7 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : (dir === 'c' && g === 'pipes' && (base === 'rust' || base === 'rustd')) ? 'u' : (dir === 'c' && g === 'pipes' && base === 'gpipe') ? 'y' : (base === 'C_rug' && dir === 'b') ? 'l' : (base === 'parquet' && dir === 'b') ? 'h' : (base === 'floor' && dir === 'a') ? 'd' : '';
       if (tex === 'v') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
@@ -534,6 +534,22 @@ vec3 c=diffuseColor.rgb*vec3(.94,.85,.68)*(.84+.32*fib)*(.9+.2*n3(vWp*2.5));c+=i
 c=mix(c,c*vec3(.66,.52,.37),stn*.75);c=mix(c,c*vec3(.50,.42,.33),low*.85);c=mix(c,vec3(.31,.29,.25)*lu*2.1,dst*.5);
 diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);jkD_=mix(1.,.76*(1.-.38*low)*(1.-.22*stn),texN);}`)
     .replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalSpecular)*jkD_+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 지하 배관(u: 녹슨 관, y: 초록 칠 관): 고르게 주황빛이던 녹을 검붉게 삭은 자리와 들뜬 녹 비늘로, 초록 칠은 군데군데 벗겨져 녹이 드러나고, 이음매에서 흘러내린 녹물 줄, 윗면의 먼지, 아랫면에 맺힌 물방울(손전등에 반짝인다)
+  // 관의 모양과 색(초록/녹)은 그대로라 관을 따라가기는 전과 같고, 밸브 손잡이와 이름표 둘레(밸브 벽)는 손대지 않는다
+  if (tex === 'u' || tex === 'y') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float uD_=1.,uP_=1.,uB_=0.,uR_=0.,uW_=0.;vec3 uN_=vec3(0.);' + (tex === 'y' ? '\n#define PAINT' : '')).replace('#include <map_fragment>', '#include <map_fragment>\n' + PIPE)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+uR_,.05,1.);')
+    .replace('#include <lights_physical_fragment>', 'roughnessFactor=mix(roughnessFactor,.08,uB_);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),uW_);\n#include <lights_physical_fragment>')
+    .replace('#include <opaque_fragment>', '{float ir_=dot(totalDiffuse,vec3(.33))/max(dot(diffuseColor.rgb,vec3(.33)),.03);vec3 V_=normalize(vViewPosition);vec3 nb_=normalize(normal+(viewMatrix*vec4(uN_,0.)).xyz*1.1),nc_=normalize(normal-(viewMatrix*vec4(uN_,0.)).xyz*.8);float hl_=pow(max(dot(nb_,normalize(LA+V_)),0.),90.)+.6*pow(max(dot(nb_,normalize(LB+V_)),0.),90.)+.8*pow(max(dot(nb_,V_),0.),140.),ca_=pow(max(dot(nc_,LA),0.),24.)*.10;outgoingLight=totalDiffuse*uD_*(1.+ca_*uB_)+totalSpecular*uP_+totalEmissiveRadiance+vec3(.95,.97,1.)*hl_*uB_*min(ir_,3.)*.9;}\n#include <opaque_fragment>');
+  // 서재 양탄자(l): 새로 찍은 깔개처럼 매끈하던 것을, 털실 결과 비스듬히 볼 때의 보풀 빛, 책상에서 문까지 걸어 다닌 길은 털이 눕고 닳아 바탕 씨실이 비치며, 가장자리와 구석엔 먼지, 묵은 얼룩 몇 점, 긴 가장자리는 올이 풀려 들쭉날쭉하게
+  if (tex === 'l') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float rgD_=1.,rgW_=0.;').replace('#include <map_fragment>', '#include <map_fragment>\n' + RUG)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.74,rgW_);')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.8);vec3 sh_=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.6);diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.96,sh_*1.18,rim*.55),texN*(1.-rgW_*.5));}')
+    .replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalSpecular)*rgD_+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 서재 마루(h): 양탄자 둘레 바닥에 닿는 옅은 그늘을 둘러 양탄자가 떠 보이지 않게 한다 (양탄자 자리: x -1.37~0.73, z -0.66~0.90)
+  if (tex === 'h') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <opaque_fragment>', '{vec2 q_=abs(vWp.xz-vec2(-.32,.12))-vec2(1.05,.78);float d_=length(max(q_,0.))+min(max(q_.x,q_.y),0.);float sh_=smoothstep(.035,.0,d_)*step(0.,d_)*(.75+.25*n3(vWp*40.))*texN;outgoingLight*=1.-.42*sh_;}\n#include <opaque_fragment>');
+  // 작업실 바닥(d): 고르게 같은 빛이던 마룻바닥에, 문에서 로스터 앞·작업대·서재 문·찬장으로 오간 길은 닳아 희고 반들거리고, 로스터를 볶던 자리 앞은 가장 많이 닳았다. 벽 밑과 구석엔 먼지, 로스터 둘레엔 날린 은피(생두 껍질) 부스러기
+  if (tex === 'd') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float fdR_=0.;float sgD_(vec2 p,vec2 a,vec2 b){vec2 ab=b-a;float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);return length(p-a-ab*t);}').replace('#include <map_fragment>', '#include <map_fragment>\n' + FLOOR_A)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+fdR_,.05,1.);');
   // 로스터 쇠붙이(x): 새 물건처럼 하얗게 빛나던 반달 판·냉각판 테두리·젓는 팔을, 드럼 앞판 가운데는 열에 그을려 갈색으로, 콩 나오는 문 아래로는 기름이 흘러내린 줄, 냉각판 둘레는 은겨 먼지와 커피 기름때로. 로스터 둘레 1m 안에만
   if (tex === 'x') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float rxD_=1.,rxP_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
 {float rg=step(length(vWp.xz-vec2(.85,-.75)),1.05)*step(vWp.y,2.3)*texN;
@@ -572,6 +588,64 @@ vec3 c=diffuseColor.rgb*ton*(1.-.42*wet)*(1.-.5*so);c=mix(c,vec3(.44,.43,.40),sa
 diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor-.3*wet+.12*salt,.1,1.),texN);cwD_=mix(1.,ton*(1.-.3*wet)*(1.-.5*so),texN);}
 `,
 };
+
+// 지하 배관의 손질 본문(u·y). vb: 밸브 손잡이·이름표 둘레는 빼 둔다
+const PIPE = `{float vb=smoothstep(-1.95,-1.70,vWp.x)*smoothstep(1.50,1.25,vWp.x)*smoothstep(.80,1.,vWp.y)*smoothstep(2.15,1.95,vWp.y),ok=texN*(1.-vb);
+if(ok>0.){vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float up=smoothstep(.45,.9,wn_.y),dn=smoothstep(.1,-.8,wn_.y);
+float big=n3(vWp*3.1+2.)*.6+n3(vWp*11.+7.)*.4,sk=n3(vec3(vWp.x*42.,vWp.y*1.3,vWp.z*42.)),sg=smoothstep(.45,.75,n3(vec3(vWp.x*2.6,vWp.y*.5,vWp.z*2.6)+5.));
+float str=smoothstep(.60,.74,sk)*sg*(.55+.45*n3(vWp*vec3(60.,4.,60.))),dust=up*(.5+.5*n3(vWp*9.)),d=1.,sp=1.;
+vec3 c=diffuseColor.rgb;
+#ifdef PAINT
+ float cf=n3(vWp*17.+3.)*.62+n3(vWp*61.)*.28+n3(vWp*190.)*.10,chip=smoothstep(.66,.70,cf+.05*dn),halo=smoothstep(.56,.66,cf)*(1.-chip);
+ c*=.9+.2*big;c=mix(c,c*vec3(.80,.66,.50),halo*.75);c=mix(c,vec3(.085,.042,.022)*(.7+.6*n3(vWp*90.)),chip*.92);c=mix(c,c*vec3(.55,.40,.28),str*.65);
+ c=mix(c,vec3(.27,.25,.21)*(.6+.4*n3(vWp*40.)),dust*.35);uR_=(.22*chip+.12*halo)*ok;d=(1.-.15*halo)*(1.-.25*str);sp=(1.-.5*chip)*(1.-.3*dust);
+#else
+ float fc=n3(vWp*46.+1.)*.7+n3(vWp*150.)*.3,ox=smoothstep(.30,.70,big),fl=smoothstep(.60,.66,fc),fr=smoothstep(.52,.60,fc)*(1.-fl);
+ float mx_=max(c.r,max(c.g,c.b)),sat=(mx_-min(c.r,min(c.g,c.b)))/max(mx_,.001),pale=smoothstep(.62,.30,sat);
+ c=mix(c,c*vec3(.50,.36,.27),pale*(.45+.4*ox));c=mix(c,c*vec3(.62,.46,.34),ox*.45);c=mix(c,c*vec3(1.12,.86,.6),fr*.5);c=mix(c,c*vec3(.42,.30,.21),fl*.75);c=mix(c,c*vec3(.40,.27,.18),str*.8);
+ c=mix(c,vec3(.24,.21,.17)*(.6+.4*n3(vWp*40.)),dust*.3);uR_=.1*fl*ok;d=(1.-.35*pale*(.5+.5*ox))*(1.-.2*ox)*(1.-.3*fl)*(1.-.42*str);sp=(1.-.45*ox)*(1.-.3*dust);
+#endif
+ vec3 q=vWp*48.,qi=floor(q),f=fract(q)-.5;f-=(vec3(h3(qi+1.),h3(qi+2.),h3(qi+3.))-.5)*.5;float R=.18+.2*h3(qi+5.);
+ float b=step(1.-(.10+.45*dn),h3(qi+11.))*(1.-up)*smoothstep(R,R*.55,length(f))*smoothstep(.45,.2,length(fwidth(q)));vec3 tg=(f-wn_*dot(f,wn_))/R;
+ float fq2=length(fwidth(vWp*20.));if(wn_.y<-.7){vec3 q2=vWp*20.,qj=floor(q2),f2=fract(q2)-.5;f2-=(vec3(h3(qj+4.),h3(qj+6.),h3(qj+8.))-.5)*.4;float R2=.08+.07*h3(qj+9.);
+  float hb=step(.45,h3(qj+12.))*smoothstep(R2,R2*.5,length(f2))*smoothstep(-.7,-.92,wn_.y)*smoothstep(.3,.12,fq2);if(hb>b){b=hb;tg=(f2-wn_*dot(f2,wn_))/R2;}}
+ float rim=b*(1.-b)*4.;diffuseColor.rgb=mix(diffuseColor.rgb,c,ok);uB_=b*ok;uN_=tg*uB_;uW_=dn*.6*ok;uD_=mix(1.,d*(1.-.05*b)*(1.-.28*rim)*(1.-.12*dn),ok);uP_=mix(1.,mix(sp,1.,b),ok);}}
+`;
+
+// 양탄자 손질 본문(l). 그림(uv)에서 가로 2.1m·세로 1.56m. 걸어 다닌 길은 그림에 이미 바랜 자리와 같은 선(책상 앞에서 문 쪽으로)
+const RUG = `{vec2 M_=vec2(2.1,1.56),uv=vMapUv,e2=min(uv,1.-uv)*M_;float ed=min(e2.x,e2.y);
+float fr=.003+.005*n3(vec3(uv.x*M_.x*90.,1.,2.))+.008*smoothstep(.6,.9,n3(vec3(uv.x*M_.x*7.,3.,1.)))+.018*smoothstep(.10,.0,e2.x)*(.4+.6*n3(vec3(uv*M_*30.,4.)));
+if(texN>.5&&e2.y<fr)discard;
+vec2 P_=uv*M_,A_=vec2(.117,.847)*M_,B_=vec2(.898,.212)*M_,ab=B_-A_;float tt=clamp(dot(P_-A_,ab)/dot(ab,ab),0.,1.),ds=length(P_-A_-ab*tt)+.09*(n3(vec3(P_*2.2,7.))-.5);
+float walk=smoothstep(.34,.04,ds)*(.55+.45*n3(vec3(P_*4.,2.))),fib=n3(vec3(P_*430.,1.))*.6+n3(vec3(P_*1300.,5.))*.4;
+float dust=(.45+.55*n3(vec3(P_*2.7,5.)))*(.5+.5*smoothstep(.30,.0,ed))*(1.-.75*walk);
+float bare=walk*smoothstep(.64,.80,n3(vec3(P_*11.,3.))*.6+n3(vec3(P_*45.,9.))*.4),wv=.72+.28*step(.45,fract(P_.x*170.))*step(.45,fract(P_.y*170.));
+float st=smoothstep(.70,.80,n3(vec3(P_*1.5,11.))*.75+n3(vec3(P_*7.,4.))*.25),bind=smoothstep(.012,.005,ed);
+vec3 c=diffuseColor.rgb*(.86+.28*fib);float lu=dot(c,vec3(.3,.59,.11));
+c=mix(c,mix(vec3(lu),c,.75)*1.06,walk*.45);c=mix(c,vec3(.15,.12,.085)*wv,bare*.55);c=mix(c,c*vec3(.60,.50,.40),st*.55);
+c=mix(c,vec3(.26,.235,.20)*(.8+.4*fib),dust*.22);c*=1.-.32*bind;
+diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);rgW_=walk*texN;rgD_=mix(1.,(1.-.25*st)*(1.-.28*bind)*(.94+.1*fib),texN);}
+`;
+
+// 작업실 바닥 손질 본문(d). 방은 x -3.2~3.2, z -2.7~2.7. 문(남쪽 x 2.3), 서재 문(동쪽 z 1.2), 로스터(북쪽 가운데, 앞이 z 0 언저리), 작업대(서쪽 벽), 찬장(북동)
+const FLOOR_A = `{vec2 p_=vWp.xz;float on_=step(vWp.y,.02)*texN;
+if(on_>0.){float wb=.2*(n3(vec3(p_*1.2,1.))-.5);
+ float tr=smoothstep(.42,.06,sgD_(p_,vec2(2.3,2.6),vec2(1.0,.8))+wb);tr=max(tr,smoothstep(.45,.06,sgD_(p_,vec2(1.0,.8),vec2(.85,.25))+wb));
+ tr=max(tr,smoothstep(.34,.05,sgD_(p_,vec2(1.0,.8),vec2(3.1,1.2))+wb)*.85);tr=max(tr,smoothstep(.36,.05,sgD_(p_,vec2(1.0,.8),vec2(-1.95,.35))+wb)*.8);
+ tr=max(tr,smoothstep(.30,.05,sgD_(p_,vec2(.85,.25),vec2(2.6,-.8))+wb)*.7);tr=max(tr,smoothstep(.8,.15,length((p_-vec2(.85,.32))*vec2(1.,1.5))+wb));
+ tr*=.68+.32*n3(vec3(p_*4.5,3.));
+ float dw=min(3.2-abs(p_.x),2.7-abs(p_.y)),dc=max(3.2-abs(p_.x),2.7-abs(p_.y));float dust=clamp(smoothstep(.42,.0,dw)*.75+smoothstep(.9,.1,dc)*.6,0.,1.)*(.5+.5*n3(vec3(p_*5.,6.)))*(1.-.8*tr);
+ float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11)),gr=n3(vec3(p_*vec2(3.,60.),2.))*.5+n3(vec3(p_*vec2(60.,3.),4.))*.5;
+ vec3 c=diffuseColor.rgb;c=mix(c,mix(vec3(lu),c,.55)*1.38+vec3(.008,.007,.005),tr*.72);
+ float grime=tr*(1.-tr)*4.*smoothstep(.55,.75,n3(vec3(p_*22.,8.)));c*=1.-.25*grime;
+ c=mix(c,vec3(.27,.25,.22)*(.75+.5*n3(vec3(p_*30.,9.))),dust*.42);
+ float ch=smoothstep(1.7,.45,length((p_-vec2(.85,-.2))*vec2(1.,.8)))*.9+smoothstep(.7,.0,dw)*step(p_.y,-1.6)*step(-.6,p_.x)*step(p_.x,2.4)*.6;
+ vec2 q=p_*38.,qi=floor(q),f=fract(q)-.5;float a=h3(vec3(qi,1.))*6.283,ra=.12+.16*h3(vec3(qi,2.));f-=(vec2(h3(vec3(qi,3.)),h3(vec3(qi,4.)))-.5)*.5;f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;
+ ch*=smoothstep(.30,.62,n3(vec3(p_*2.6,12.))*.7+n3(vec3(p_*9.,13.))*.3);ra*=1.+1.2*step(.85,h3(vec3(qi,7.)));
+ float fk=step(1.-ch*.85*(1.-.6*tr),h3(vec3(qi,5.)))*smoothstep(1.,.6,length(f/vec2(ra,ra*.6))+.35*(n3(vec3(q*9.,qi.x))-.5));
+ float fv=smoothstep(.42,.18,length(fwidth(q)));c=mix(c,vec3(.27,.185,.10)*(.75+.5*h3(vec3(qi,6.))),fk*.8*fv);c=mix(c,vec3(.27,.185,.10),ch*.10*(1.-fv));
+ diffuseColor.rgb=mix(diffuseColor.rgb,c,on_);fdR_=(-.12*tr+.3*dust+.2*fk*fv)*on_;}}
+`;
 
 // 판자에 쓰인 나무 그림을 판자 하나하나의 긴 쪽을 따라 다시 붙인다 (원래는 결이 판자를 가로질러 뭉개져 보였다)
 // 이어 붙은 점끼리 묶어 판자 하나를 찾고, 그 판자가 가장 길게 뻗은 방향으로 그림의 가로(나뭇결)를 맞춘다. 판자마다 그림 자리를 조금씩 비켜 똑같아 보이지 않게 한다
