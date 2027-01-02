@@ -14,12 +14,13 @@ export function mirrorCam(c, lv, cam, mat4, clip = lv) {
 }
 
 // 물: 거울처럼 뒤집어 찍은 방(PC)이나 미리 찍어 둔 방(휴대폰)을 물결로 흔들어 비춘다
-export function makeWater(C, cube, mirror) {
+// wtN: 이번에 더한 물빛(더 탁한 물, 수면 먼지 막)의 세기. 0이면 예전 물
+export function makeWater(C, cube, mirror, wtN = { value: 1 }) {
   const rt = mirror ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }) : null, mat4 = new THREE.Matrix4(), cam = new THREE.PerspectiveCamera(), own = [];
-  const u = { t: { value: 0 }, lv: { value: .1 }, live: { value: mirror ? 1 : 0 }, tR: { value: rt?.texture ?? null }, tC: { value: cube }, tm: { value: mat4 }, bMin: { value: new THREE.Vector3(...C.box[0]) }, bMax: { value: new THREE.Vector3(...C.box[1]) }, bPos: { value: C.probe }, L: { value: C.lights.slice(0, 2) }, bolt: { value: 0 } };
+  const u = { t: { value: 0 }, lv: { value: .1 }, live: { value: mirror ? 1 : 0 }, tR: { value: rt?.texture ?? null }, tC: { value: cube }, tm: { value: mat4 }, bMin: { value: new THREE.Vector3(...C.box[0]) }, bMax: { value: new THREE.Vector3(...C.box[1]) }, bPos: { value: C.probe }, L: { value: C.lights.slice(0, 2) }, bolt: { value: 0 }, wtN };
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
     vertexShader: 'varying vec3 w;varying vec4 q;uniform mat4 tm;void main(){w=(modelMatrix*vec4(position,1.)).xyz;q=tm*vec4(w,1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: `varying vec3 w;varying vec4 q;uniform float t,lv,live,bolt;uniform sampler2D tR;uniform samplerCube tC;uniform vec3 bMin,bMax,bPos,L[2];
+    fragmentShader: `varying vec3 w;varying vec4 q;uniform float t,lv,live,bolt,wtN;uniform sampler2D tR;uniform samplerCube tC;uniform vec3 bMin,bMax,bPos,L[2];
 ${NOISE}
 vec2 ring(vec2 p,float i){float T=2.6+i*.37,k=floor(t/T+i*.31),a=fract(t/T+i*.31);vec2 c=vec2(h(vec2(k,i))*7.-3.5,h(vec2(i,k+3.))*4.6-2.3);vec2 d=p-c;float r=length(d),R=a*.75;return d/max(r,.001)*sin((r-R)*62.)*exp(-pow((r-R)*17.,2.))*(1.-a)*(1.-a)*.17;}
 void main(){vec2 p=w.xz;float e=.02;vec2 a=p*3.1+vec2(t*.07,-t*.05),b=p*9.3+vec2(-t*.13,t*.10);
@@ -29,7 +30,8 @@ void main(){vec2 p=w.xz;float e=.02;vec2 a=p*3.1+vec2(t*.07,-t*.05),b=p*9.3+vec2
  if(live>.5){vec2 s=q.xy/q.w+g*vec2(.55,1.1)/max(1.,q.w*.35);r=texture2D(tR,clamp(s,.002,.998)).rgb*.6+(texture2D(tR,clamp(s+vec2(0.,.006),.002,.998)).rgb+texture2D(tR,clamp(s-vec2(0.,.006),.002,.998)).rgb)*.2;}
  else{vec3 iv=1./(R+vec3(1e-5)),m=max((bMax-w)*iv,(bMin-w)*iv);r=textureCube(tC,w+R*min(m.x,min(m.y,m.z))-bPos).rgb;}
  r=min(r,vec3(9.));vec3 l=vec3(0.);for(int i=0;i<2;i++){vec3 d=L[i]-w;l+=vec3(1.,.66,.36)/(1.+dot(d,d));}l+=bolt*vec3(.5,.6,.8)*smoothstep(3.,-3.,p.x);
- float silt=.75+.5*n(p*1.3+t*.02)*n(p*5.+3.),A=1.-exp(-lv*8.*silt/max(V.y,.25));vec3 mud=vec3(.030,.027,.018)*l*silt;
+ float silt=.75+.5*n(p*1.3+t*.02)*n(p*5.+3.),A=1.-exp(-lv*mix(8.,10.5,wtN)*silt/max(V.y,.25));vec3 mud=mix(vec3(.030,.027,.018),vec3(.044,.042,.025)*(.8+.4*n(p*.6+9.)),wtN)*l*silt;
+ F*=mix(1.,.5+.5*smoothstep(.28,.72,n(p*.9+vec2(2.,t*.004))*.7+n(p*4.1)*.3),wtN*.7);
  vec2 q2=abs(p)-vec2(bMax.x,bMax.z);float ed=-max(q2.x,q2.y);                                    // 벽에 몰린 거품과 마대 부스러기
  float sc=n(p*7.+vec2(t*.03,0.))*.6+n(p*23.-vec2(0.,t*.02))*.4,scum=smoothstep(.12,.0,ed-.10*(n(p*3.)-.35))*smoothstep(.38,.62,sc);
  vec2 cp=p*34.+vec2(t*.05,-t*.035)+n(p*2.)*3.,ci=floor(cp),cf=fract(cp)-.5;float cr=h(ci);cf+=(vec2(h(ci+3.),h(ci+5.))-.5)*.6;float an=cr*40.;cf=mat2(cos(an),-sin(an),sin(an),cos(an))*cf;float fleck=step(.80,cr)*smoothstep(.22,.12,length(cf*vec2(1.,2.6)))*smoothstep(.50,.72,n(p*.9+4.));float top=clamp(scum*.62+fleck*.8,0.,.9);

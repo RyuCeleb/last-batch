@@ -127,7 +127,7 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? 'v' : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : '';
       if (tex === 'v') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
@@ -233,7 +233,7 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.;
     }
     pilot.color.setRGB(.05 + .1 * W.B, .04 + 1.6 * W.B, .04 + .3 * W.B); rain.uniforms.bolt.value = W.C; dust.uniforms.k.value = .12 + .3 * W.B;
   }
-  W.B = 0; capture('off'); if (dir === 'a') { W.B = 1; capture('on'); W.B = 0; } else envs.on = envs.off; scene.environment = envs.off; pm.dispose(); if (dir === 'c') { keep(cubeRT); water = makeWater(C, cubeRT.texture, !touch); own.push(...water.own); scene.add(water.mesh); water.set(.12); } else cubeRT.dispose();
+  W.B = 0; capture('off'); if (dir === 'a') { W.B = 1; capture('on'); W.B = 0; } else envs.on = envs.off; scene.environment = envs.off; pm.dispose(); if (dir === 'c') { keep(cubeRT); water = makeWater(C, cubeRT.texture, !touch, TEXN); own.push(...water.own); scene.add(water.mesh); water.set(.12); } else cubeRT.dispose();
   return { C, scene, parts, W, applyWeights, repaint, fire, pile, bed, NB, envs, rain, dust, water, steam, sg, lensK, mirror, smoke, shared, lcT: shared.lcT.value, cs: shared.cs.value, dof: makeDof(C), dispose() { for (const m of [...own]) if (m.isMaterial) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); gltf.scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); }); for (const x of own) { x.image?.close?.(); x.dispose?.(); } scene.traverse(o => { o.geometry?.dispose(); }); } };
   }
 
@@ -375,10 +375,10 @@ float d=(n-.5)*3.4+(dot(sB.rgb,vec3(.3,.59,.11))-dot(sA.rgb,vec3(.3,.59,.11)))*5
 const TEXK = { value: 1 };   // 아래 t·k 손질의 세기 (0이면 손질 전 그대로)
 const TEXN = { value: 1 };   // 이번에 더한 손질(o·c, 지하 벽·천장)만의 세기: 앞의 손질은 그대로 두고 이것만 껐다 켜며 비교한다
 function patch(sh, u, shared, edge, wear, wet, lime, pl, paper = 0, tex = '') {
-  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(tex ? { texK: TEXK, texN: TEXN } : {}), ...(lime ? { plM: { value: lime } } : {}) });
+  Object.assign(sh.uniforms, u, shared, { edgeCol: { value: new THREE.Vector3(...edge) }, wearK: { value: wear }, paperK: { value: paper }, tKnee: TKNEE, ...(tex ? { texK: TEXK, texN: TEXN } : {}), ...(wet === 'c' ? { wtN: TEXN } : {}), ...(lime ? { plM: { value: lime } } : {}) });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-float wetK=0.,plK=0.,plH=0.;${lime ? 'uniform sampler2D plM;' : ''}${pl ? 'uniform sampler2D tPl;uniform mat4 plTm;uniform float plOn,plS;uniform vec2 plR;' : ''}
+float wetK=0.,plK=0.,plH=0.;${wet === 'c' ? 'uniform float wtN;' : ''}${lime ? 'uniform sampler2D plM;' : ''}${pl ? 'uniform sampler2D tPl;uniform mat4 plTm;uniform float plOn,plS;uniform vec2 plR;' : ''}
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 varying vec3 vWp;uniform sampler2D lmB,lmC,lmW;uniform vec3 lmK,edgeCol,gLights[4];uniform float wearK,specOn,gFar,paperK;uniform vec2 tKnee;uniform vec3 bMin,bMax,bPos,lcT;uniform vec2 cs;`)
@@ -402,7 +402,7 @@ ${lime ? `{float al=abs(dFdx(vWp.x))+abs(dFdy(vWp.x))>abs(dFdx(vWp.z))+abs(dFdy(
  float salt=smoothstep(.56,.72,n3(vWp*3.7+11.)*.7+n3(vWp*17.)*.3)*smoothstep(.95,.35,vWp.y)*smoothstep(.17,.30,vWp.y);diffuseColor.rgb+=vec3(.10,.10,.092)*salt;
  float moss=smoothstep(.50,.70,n3(vWp*4.1+21.)*.65+n3(vWp*24.)*.35)*smoothstep(.62,.12,vWp.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.030,.012),moss*.62);
  plH=smoothstep(.535,.585,pf)*.0036*smoothstep(4.,1.2,length(vViewPosition))+pl*.0024*plK;}` : ''}
-diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.013,.009),wr.r*.80);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.17,.135),wr.b*.30);
+${wet === 'c' ? WICK : ''}diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.013,.009),wr.r*.80);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.17,.135),wr.b*.30);
 ${pl ? 'roughnessFactor=clamp(mix(roughnessFactor,roughnessFactor*plR.x,plOn)+(wr.b*mix(.3,plR.y,plOn)+wr.r*.12)*(1.-wetK*plOn),.04,1.);' : 'roughnessFactor=clamp(roughnessFactor+wr.b*.3+wr.r*.12,.05,1.);'}metalnessFactor*=1.-clamp(wr.r*.50+wr.b*.28,0.,.7);`)
     .replace('#include <lights_fragment_maps>', `
 vec3 la=texture2D(lightMap,vLightMapUv).rgb,lb=texture2D(lmB,vLightMapUv).rgb,lc=texture2D(lmC,vLightMapUv).rgb;
@@ -474,6 +474,45 @@ vec3 c=diffuseColor.rgb*vec3(.96,1.04,.92)*mix(1.,(.80+.3*g1)*(.88+.24*g2),fd)*(
 c=mix(c,vec3(.24,.22,.19),tp*(.25+.3*n3(vWp*23.)));
 diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);}`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88+.1*n3(vWp*300.),texN);');
+  // 서재 책상 가죽(e): 잿빛 판처럼 번들거리던 것을, 짙은 초록 가죽에 팔꿈치가 닿던 자리만 색이 빠지고 길든 모습으로. 잉크 얼룩 한 점과 잔금. 공책 표지 같은 다른 가죽은 그대로
+  if (tex === 'e') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float ehP_=1.,ehW_=0.;').replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{vec3 b_=texture2D(map,vMapUv,4.).rgb;float l0=dot(sampledDiffuseColor.rgb/max(b_,vec3(.004)),vec3(.333));float fd=smoothstep(2.5,.6,length(vViewPosition));
+vec2 dp=vWp.xz-vec2(1.49,-.19);float desk=step(abs(dp.x),.31)*step(abs(dp.y),.77)*step(.7,vWp.y)*step(vWp.y,.85);
+float arm=max(smoothstep(.2,.02,length((dp-vec2(-.21,-.2))*vec2(1.5,1.))),smoothstep(.2,.02,length((dp-vec2(-.21,.17))*vec2(1.5,1.))));
+float frt=smoothstep(-.16,-.3,dp.x);float wear=clamp(arm*.9+frt*.3,0.,1.)*(.55+.45*n3(vWp*38.));
+float blot=smoothstep(.6,.8,n3(vWp*6.+2.)*.7+n3(vWp*31.)*.3);
+float ink=max(smoothstep(.03,.012,length((dp-vec2(-.04,.43))*vec2(1.,1.3))+.02*n3(vWp*90.)),smoothstep(.011,.0,length(dp-vec2(-.01,.48))));
+float cr=smoothstep(.55,.75,n3(vec3(vWp.x*160.,vWp.z*20.,3.)))*smoothstep(.5,.75,n3(vWp*14.));
+float ed=min(.31-abs(dp.x),.77-abs(dp.y));
+vec3 c=vec3(.020,.034,.022)*pow(clamp(l0,.3,3.),.8)*(.8+.4*n3(vWp*5.))*(.72+.28*smoothstep(.0,.06,ed));
+c=mix(c,vec3(.075,.062,.040)*(.8+.4*n3(vWp*60.)),wear*.75);c*=1.-.28*blot;c=mix(c,c*1.5+vec3(.02,.015,.01),cr*.3*fd);c=mix(c,vec3(.008,.01,.018),ink*.9);
+float k=texN*desk;diffuseColor.rgb=mix(diffuseColor.rgb,c,k);ehW_=wear*k;ehP_=mix(1.,(.32+.5*wear)*(1.-.6*ink),k);}
+#endif`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.58-.2*ehW_,step(.001,ehW_+1.-ehP_));')
+    .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse+totalSpecular*ehP_+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 안락의자 천(f): 새것처럼 하얗던 천을, 누렇게 바래고 머리·손이 닿던 등받이 윗단과 팔걸이에 때가 앉은 모습으로. 어두운 나무 다리는 그대로
+  if (tex === 'f') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float afK_=0.,afD_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
+{float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));float fab=smoothstep(.06,.14,lu);
+vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float up=smoothstep(.3,.9,wn_.y);
+float grime=clamp(smoothstep(.78,1.0,vWp.y)*.9+up*smoothstep(.5,.72,vWp.y)*.6+smoothstep(.35,.0,vWp.y)*.5,0.,1.)*(.45+.55*n3(vWp*25.));
+float stn=smoothstep(.6,.78,n3(vWp*7.+5.)*.7+n3(vWp*40.)*.3);
+vec3 c=diffuseColor.rgb*vec3(.84,.74,.58)*(.88+.24*n3(vWp*3.));c=mix(c,c*vec3(.82,.74,.6),stn*.55);
+afK_=texN*fab;diffuseColor.rgb=mix(diffuseColor.rgb,c,afK_);afD_=mix(1.,.56*(1.-.5*grime)*(1.-.15*stn),afK_);}`)
+    .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse*afD_+totalSpecular*mix(1.,afD_,.5)+totalEmissiveRadiance;\n#include <opaque_fragment>');
+  // 로스터 쇠붙이(x): 새 물건처럼 하얗게 빛나던 반달 판·냉각판 테두리·젓는 팔을, 드럼 앞판 가운데는 열에 그을려 갈색으로, 콩 나오는 문 아래로는 기름이 흘러내린 줄, 냉각판 둘레는 은겨 먼지와 커피 기름때로. 로스터 둘레 1m 안에만
+  if (tex === 'x') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float rxD_=1.,rxP_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
+{float rg=step(length(vWp.xz-vec2(.85,-.75)),1.05)*step(vWp.y,2.3)*texN;
+vec3 wn_=normalize(cross(dFdx(vWp),dFdy(vWp)));float tp=smoothstep(.5,.9,wn_.y);
+float g=smoothstep(.35,.78,n3(vWp*6.)*.6+n3(vWp*23.)*.4),low=smoothstep(1.02,.62,vWp.y);
+float hc=smoothstep(.3,.04,length(vWp.xy-vec2(.92,1.09)))*step(-1.06,vWp.z)*step(vWp.z,-.9);
+float an=atan(vWp.x-.775,1.3-vWp.y),ch_=smoothstep(.45,.7,wn_.y)*step(.76,vWp.y)*step(vWp.y,1.)*step(-1.02,vWp.z)*step(vWp.z,-.84)*smoothstep(.34,.06,abs(vWp.x-.775));
+float st=ch_*(smoothstep(.55,.8,n3(vec3(an*90.,.5,2.))*.7+n3(vec3(an*260.,.5,5.))*.3)*smoothstep(-.86-.07*n3(vec3(an*30.,1.,4.)),-.99,vWp.z)*.85+.35*(.4+.6*n3(vWp*11.)));
+float ch=tp*low*smoothstep(.45,.7,n3(vWp*31.+4.))*(.5+.5*n3(vWp*140.));
+vec3 c=diffuseColor.rgb*mix(vec3(1.),vec3(.66,.54,.39),clamp(g*.55+low*.5,0.,1.));c=mix(c,c*vec3(.5,.38,.27),hc*.75);c=mix(c,c*vec3(.42,.32,.22),st*.7);c=mix(c,vec3(.30,.24,.17),ch*.55);
+diffuseColor.rgb=mix(diffuseColor.rgb,c,rg);rxD_=mix(1.,(1.-.3*g)*(1.-.35*hc)*(1.-.3*st),rg);rxP_=mix(1.,.72*(1.-.38*g)*(1.-.45*hc)*(1.-.35*st)*(1.-.6*ch)*(1.-.42*low),rg);}`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+.18*(1.-rxP_),.05,1.),step(rxP_,.999));')
+    .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse*rxD_+totalSpecular*rxP_+totalEmissiveRadiance;\n#include <opaque_fragment>');
   // 지하 벽(r)·궁륭 천장(q): 같은 벽돌 그림이 고르게 되풀이되던 것을, 자리마다 다른 색, 물 먹은 얼룩, 하얗게 핀 소금기, 등잔 위 그을음으로
   // 석회칠(벽에 남은 회반죽)까지 칠한 뒤에 얹어, 물기와 그을음이 회반죽에도 같이 앉게 한다
   if (tex === 'r' || tex === 'q') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float cwD_=1.;').replace('diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);', CELLAR[tex] + 'diffuseColor.rgb=mix(diffuseColor.rgb,edgeCol,wr.g*.8);')
@@ -481,6 +520,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);}`)
 }
 // r: 바닥에서 60~90cm까지 물이 스며 어둡고 축축한 띠, 그 윗선에 하얀 소금 자국, 천장 가까이 그을음, 벽돌마다 다른 색
 // q: 넓게 번진 물 얼룩(어둡고 살짝 젖은 윤기), 그 사이 하얀 소금꽃, 두 전등 바로 위의 그을음
+// 지하 물가(WICK): 물에 잠긴 물건·벽은 탁한 물빛으로 어둡고, 수면 바로 위 몇 cm는 물을 빨아올려 짙고 젖은 띠가 남는다. 띠의 윗선은 자리마다 들쭉날쭉
+const WICK = `{float lw=cs.y;if(lw>.02){float dh=vWp.y-lw,wk=.045+.06*n3(vec3((vWp.x+vWp.z)*6.,0.,6.))+.025*n3(vWp*37.);
+ float band=smoothstep(wk,wk*.35,dh)*step(-.003,dh)*wtN,sub=smoothstep(.0,-.012,dh)*wtN,dep=clamp(-dh/.14,0.,1.);
+ diffuseColor.rgb*=1.-.5*band;roughnessFactor=mix(roughnessFactor,max(.07,roughnessFactor-.45),band);
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.64,.5)+vec3(.010,.011,.006),sub*(.3+.4*dep));roughnessFactor=mix(roughnessFactor,max(.2,roughnessFactor-.25),sub*.6);}}
+`;
 const CELLAR = {
   r: `{float big=n3(vWp*.7+2.)*.6+n3(vWp*2.3+5.)*.4,dl=.52+.42*n3(vec3((vWp.x+vWp.z)*1.1,0.,4.))+.12*n3(vWp*4.7)+.04*n3(vWp*19.);
 float dmp=smoothstep(dl+.05,dl-.1,vWp.y)*(.75+.25*n3(vWp*6.))*texN,tide=smoothstep(.028,.0,abs(vWp.y-dl-.02))*smoothstep(.42,.78,n3(vWp*13.))*(.4+.6*n3(vWp*85.))*texN,soot=smoothstep(1.75,2.3,vWp.y)*(.45+.55*n3(vWp*2.9+9.))*texN;
