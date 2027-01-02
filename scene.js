@@ -127,7 +127,7 @@ export function createGame(canvas, moving = () => true) {
       const canvasMat = base.startsWith('C_') || base === 'coffee';
       const paper = !m.transparent && PAPERY.test(base) ? 1 : 0;
       m.lightMap = lms[g]?.A ?? null;
-      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? (dir === 'b' && g === 'mover' ? 'n' : dir === 'b' && g === 'furn' ? 'i' : dir === 'b' && g === 'shell' ? 'bt' : 'v') : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : (dir === 'c' && g === 'pipes' && (base === 'rust' || base === 'rustd')) ? 'u' : (dir === 'c' && g === 'pipes' && base === 'gpipe') ? 'y' : (base === 'C_rug' && dir === 'b') ? 'l' : (base === 'parquet' && dir === 'b') ? 'h' : (base === 'floor' && dir === 'a') ? 'd' : (dir === 'b' && /^(book_encyclopedia_set_01_(cover|paper)|bookc_[a-z]+|pages|C_spines|C_spine_[a-z]+)$/.test(base)) ? 'z' : (base === 'brick' && dir === 'a') ? 'a' : (base === 'wallpaper' && dir === 'b') ? 'b' : (base === 'darkwood' && dir === 'a') ? 'dw' : (base === 'velvet' && dir === 'b') ? 'cv' : (base === 'wooden_barrels_01_barrel01' && dir === 'c') ? 'br' : '';
+      const tex = base === 'plaster' ? 't' : base === 'crate' ? 'k' : (base === 'rose' || base === 'rosed') ? (dir === 'b' && g === 'mover' ? 'n' : dir === 'b' && g === 'furn' ? 'i' : dir === 'b' && g === 'shell' ? 'bt' : 'v') : (base === 'stone' && dir === 'c') ? 's' : (base === 'oak' && dir === 'a') ? 'o' : base === 'cork' ? 'c' : (base === 'cbrick' && dir === 'c') ? 'r' : (base === 'vbrick' && dir === 'c') ? 'q' : (base === 'hide' && dir === 'b') ? 'e' : base === 'Armchair_01' ? 'f' : (/^(castp|sheet|chrome|steel|bsteel)$/.test(base) && dir === 'a') ? 'x' : ((base === 'sack' || base === 'twine') && dir === 'a') ? 'j' : (dir === 'c' && g === 'pipes' && (base === 'rust' || base === 'rustd')) ? 'u' : (dir === 'c' && g === 'pipes' && base === 'gpipe') ? 'y' : (base === 'C_rug' && dir === 'b') ? 'l' : (base === 'parquet' && dir === 'b') ? 'h' : (base === 'floor' && dir === 'a') ? 'd' : (dir === 'b' && /^(book_encyclopedia_set_01_(cover|paper)|bookc_[a-z]+|pages|C_spines|C_spine_[a-z]+)$/.test(base)) ? 'z' : (base === 'brick' && dir === 'a') ? 'a' : (base === 'wallpaper' && dir === 'b') ? 'b' : (base === 'darkwood' && dir === 'a') ? 'dw' : (base === 'velvet' && dir === 'b') ? 'cv' : (base === 'wooden_barrels_01_barrel01' && dir === 'c') ? 'br' : ((base === 'sack' || base === 'twine') && dir === 'c') ? 'sw' : ((base === 'C_sprint_0' || base === 'C_sprint_1') && dir === 'c') ? 'sp' : '';
       if (tex === 'v' || tex === 'i' || tex === 'n' || tex === 'bt') { m.envMapIntensity = 1.1; if (m.normalScale) m.normalScale.multiplyScalar(.5); }   // 오래된 니스칠: 잔 울퉁불퉁함을 절반으로
       if (m.lightMap) m.onBeforeCompile = sh => { patch(sh, uni[g], shared, EDGE[base] ?? (SCAN.test(base) ? [.085, .055, .038] : [.24, .17, .11]), canvasMat ? 0 : 1, C.wet, base === 'cbrick' && g === 'shell' ? plaster : null, pl, paper, tex); if (base === 'gshade') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', GSHADE); if (base === 'velvet' || base === 'coat') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),1.6);diffuseColor.rgb*=mix(' + (base === 'coat' ? '.80,1.55' : '.50,1.75') + ',rim);}'); };
       const lime = base === 'cbrick' && g === 'shell' ? 'p' : base === 'gshade' ? 'g' : base === 'velvet' ? 'v' : base === 'coat' ? 'w' : ''; m.customProgramCacheKey = () => ['baked', dir, lime, pl ? 'm' : '', tex].join('|');   // 칸을 나눠 이어 붙인다: 붙여 쓰면 'v'(벨벳)와 'v'(무늬목)처럼 다른 손질이 같은 이름이 될 수 있다
@@ -227,6 +227,13 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.,rim=0.,spc=0.,rv=0.,rvE=
 
   // 배출한 콩에서 피어오르는 김과 연기
   let smoke = null; if (dir === 'a') { smoke = makeSmoke([[0, 0], [.24, .08], [-.20, .14], [.06, -.24], [-.12, -.20], [.30, -.12], [-.30, -.04], [.12, .26], [-.05, .12], [.16, -.10], [-.24, -.14], [.02, -.08]].map(([x, y]) => B(.75 + x, .557 + y, .655)), .40, 1.2); own.push(...smoke.own); scene.add(smoke.mesh); }
+  // 찬장 위와 안쪽 구석의 거미줄 (위쪽 두 장은 왕관 장식과 뒷벽 사이, 아래 두 장은 주전자 놓인 칸의 안쪽 윗모서리)
+  let webs = null; if (dir === 'a') { webs = makeWebs([
+    { a: [-2.86, 1.915, 2.54], b: [-3.07, 2.50, 2.62], c: [-2.45, 2.55, 2.70], att: [0, 0, 0], h: [.25, .4, .35], seed: 11, pl: .05, env: .9 },
+    { a: [-2.22, 2.56, 2.695], b: [-2.85, 2.50, 2.695], c: [-2.55, 2.10, 2.55], att: [0, 0, 0], bow: .1, seed: 12, pl: .04, env: .9, dense: .85, h: [.36, .36, .28] },
+    { a: [-1.35, 2.42, 2.695], b: [-1.85, 2.50, 2.695], c: [-1.60, 2.06, 2.55], att: [0, 0, 0], bow: .1, h: [.36, .36, .28], seed: 13, pl: .03, env: .9, dense: .9, hang: 3 },
+    { a: [-2.82, 1.321, 2.549], b: [-3.045, 1.03, 2.549], c: [-3.045, 1.321, 2.28], to: [-3.046, 1.322, 2.55], att: [0, 0, 0], bow: .11, seed: 14, pl: .06, env: .5, s: 512, dust: .85, hang: 3 },
+    { a: [-1.40, 1.321, 2.549], b: [-1.195, 1.12, 2.549], c: [-1.195, 1.321, 2.36], to: [-1.194, 1.322, 2.55], att: [0, 0, 0], bow: .11, seed: 15, pl: .045, env: .5, s: 512, dust: .75, dense: .7, hang: 2 }], touch); own.push(...webs.own); scene.add(webs.group); }
 
   // ---- 바닥 거울: 마루와 물웅덩이에 방이 그대로 비친다 (PC). 방을 바닥 아래에서 올려다본 모습으로 한 번 더 그려 둔다 ----
   let mirror = null;
@@ -255,7 +262,7 @@ void main(){vec2 p=u,off=vec2(0.);float wet=0.,trail=0.,rim=0.,spc=0.,rv=0.,rvE=
     pilot.color.setRGB(.05 + .1 * W.B, .04 + 1.6 * W.B, .04 + .3 * W.B); rain.uniforms.bolt.value = W.C; dust.uniforms.k.value = .12 + .3 * W.B;
   }
   W.B = 0; capture('off'); if (dir === 'a') { W.B = 1; capture('on'); W.B = 0; } else envs.on = envs.off; scene.environment = envs.off; pm.dispose(); if (dir === 'c') { keep(cubeRT); water = makeWater(C, cubeRT.texture, !touch, TEXN); own.push(...water.own); scene.add(water.mesh); water.set(.12); } else cubeRT.dispose();
-  return { C, scene, parts, W, applyWeights, repaint, fire, pile, bed, NB, envs, rain, dust, water, steam, sg, lensK, mirror, smoke, shared, lcT: shared.lcT.value, cs: shared.cs.value, dof: makeDof(C), dispose() { for (const m of [...own]) if (m.isMaterial) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); gltf.scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); }); for (const x of own) { x.image?.close?.(); x.dispose?.(); } scene.traverse(o => { o.geometry?.dispose(); }); } };
+  return { C, scene, parts, W, applyWeights, repaint, fire, pile, bed, NB, envs, rain, dust, water, steam, sg, lensK, mirror, smoke, webs, shared, lcT: shared.lcT.value, cs: shared.cs.value, dof: makeDof(C), dispose() { for (const m of [...own]) if (m.isMaterial) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); gltf.scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !own.includes(v)) own.push(v); }); for (const x of own) { x.image?.close?.(); x.dispose?.(); } scene.traverse(o => { o.geometry?.dispose(); }); } };
   }
 
   // ---- 손전등: 그림자를 드리우는 실시간 빛 + 맞은 자리에서 번지는 반사광 ----
@@ -369,7 +376,7 @@ a=mix(a,a*a*(3.-2.*a),.55);float l=dot(a,vec3(.3,.6,.1));a=mix(vec3(l),a,1.10);a
     },
     setPower: on => { cur.scene.environment = on ? cur.envs.on : cur.envs.off; },
     torch: T, torchTick, focus(d, ap) { if (!cur) return; cur.dof.uniforms.f.value = d; cur.dof.uniforms.ap.value = lite ? 0 : ap; }, lite(v) { lite = v; torch.castShadow = !v; AOU.on = !v; },
-    render(t) { if (!cur) return; const { rain, dust, dof, C, W } = cur; if (T.k > .01 && (T.old.distanceToSquared(torch.target.position) + T.oldP.distanceToSquared(torch.position) > 1e-7 || moving())) { renderer.shadowMap.needsUpdate = true; T.old.copy(torch.target.position); T.oldP.copy(torch.position); } rain.uniforms.t.value = t; rain.uniforms.tp.value.copy(torch.position); rain.uniforms.td.value.copy(T.dir); rain.uniforms.tk.value = torch.intensity; dust.uniforms.t.value = t; grade.uniforms.t.value = t % 10;
+    render(t) { if (!cur) return; const { rain, dust, dof, C, W } = cur; if (T.k > .01 && (T.old.distanceToSquared(torch.target.position) + T.oldP.distanceToSquared(torch.position) > 1e-7 || moving())) { renderer.shadowMap.needsUpdate = true; T.old.copy(torch.target.position); T.oldP.copy(torch.position); } rain.uniforms.t.value = t; if (cur.webs) cur.webs.wt.value = t; rain.uniforms.tp.value.copy(torch.position); rain.uniforms.td.value.copy(T.dir); rain.uniforms.tk.value = torch.intensity; dust.uniforms.t.value = t; grade.uniforms.t.value = t % 10;
       if (C.dir === 'c') { const S = G.sea, U = rain.uniforms, a = Math.sin(t * 7.5) > 0 ? 1 : 0, k = S.police * (Math.sin(t * 15) > -.3 ? 1 : .25); U.sig.value = S.sig; U.sail.value = S.off; U.dawn.value += (S.dawn - U.dawn.value) * .02; U.lens.value = cur.lensK.v = cur.lensK.v + (G.lens - cur.lensK.v) * .4; U.pol.value.set(a * k * 1.0, .04 * k, .05 * k + (1 - a) * k * .95); cur.lcT.set(S.police ? .25 + a * 1.5 : 1 + .15 * S.dawn, S.police ? .28 : 1 - .10 * S.dawn, S.police ? .35 + (1 - a) * 2 : 1 - .28 * S.dawn); if (S.police) W.D = k * .20; cur.steam.u.t.value = t; cur.steam.u.k.value = G.steam; cur.steam.mesh.visible = G.steam > 0; cur.sg.uniforms.t.value = t; cur.sg.uniforms.off.value = G.glassOff; cur.sg.uniforms.fl.value = 1 + (W.flick - 1) * .4; cur.water.u.t.value = t; cur.cs.set(t % 1000, cur.water.u.lv.value); cur.water.u.bolt.value = W.C; }
       if (cur.smoke) { const u = cur.smoke.u, k = G.smoke; cur.smoke.mesh.visible = k > .004; u.t.value = t; u.k.value = k; u.amb.value.setRGB(1, .84, .62).multiplyScalar(.008 * W.A * W.flick + .085 * W.B).add(c0.setRGB(.6, .7, .9).multiplyScalar(.25 * W.C)); u.tp.value.copy(torch.position); u.td.value.copy(T.dir); u.tc.value.setRGB(1, .95, .86).multiplyScalar(torch.intensity * .0022); }
       cur.applyWeights(); cur.water?.render(renderer, cur.scene, camera, !lite); cur.mirror?.render(camera, !lite && G.fx.mirror > 0);
@@ -505,7 +512,8 @@ c=mix(c,vec3(.24,.22,.19),tp*(.25+.3*n3(vWp*23.)));
 diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);}`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.88+.1*n3(vWp*300.),texN);');
   // 서재 책상 가죽(e): 잿빛 판처럼 번들거리던 것을, 짙은 초록 가죽에 팔꿈치가 닿던 자리만 색이 빠지고 길든 모습으로. 잉크 얼룩 한 점과 잔금. 공책 표지 같은 다른 가죽은 그대로
-  if (tex === 'e') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float ehP_=1.,ehW_=0.;').replace('#include <map_fragment>', `#include <map_fragment>
+  // 해짐: 손목이 닿는 앞 가장자리는 겉가죽이 닳아 없어져 밤색 속살이 드러나고, 앞 두 모서리는 가죽이 뜯겨 나가 아교 자국 남은 바탕 나무가 보인다. 가장자리는 줄어들어 틈이 벌어지고, 금박 두 줄 테두리는 거의 지워져 눌린 홈만 남았다. 물건을 끌던 잔 긁힘
+  if (tex === 'e') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float ehP_=1.,ehW_=0.,ehS_=0.,ehG_=0.;').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {vec3 b_=texture2D(map,vMapUv,4.).rgb;float l0=dot(sampledDiffuseColor.rgb/max(b_,vec3(.004)),vec3(.333));float fd=smoothstep(2.5,.6,length(vViewPosition));
 vec2 dp=vWp.xz-vec2(1.49,-.19);float desk=step(abs(dp.x),.31)*step(abs(dp.y),.77)*step(.7,vWp.y)*step(vWp.y,.85);
@@ -517,9 +525,24 @@ float cr=smoothstep(.55,.75,n3(vec3(vWp.x*160.,vWp.z*20.,3.)))*smoothstep(.5,.75
 float ed=min(.31-abs(dp.x),.77-abs(dp.y));
 vec3 c=vec3(.020,.034,.022)*pow(clamp(l0,.3,3.),.8)*(.8+.4*n3(vWp*5.))*(.72+.28*smoothstep(.0,.06,ed));
 c=mix(c,vec3(.075,.062,.040)*(.8+.4*n3(vWp*60.)),wear*.75);c*=1.-.28*blot;c=mix(c,c*1.5+vec3(.02,.015,.01),cr*.3*fd);c=mix(c,vec3(.008,.01,.018),ink*.9);
-float k=texN*desk;diffuseColor.rgb=mix(diffuseColor.rgb,c,k);ehW_=wear*k;ehP_=mix(1.,(.32+.5*wear)*(1.-.6*ink),k);}
+float fe=.2975+dp.x,e2=min(.2975-abs(dp.x),.755-abs(dp.y)),zn=smoothstep(.62,.22,abs(dp.y))*(.6+.4*n3(vec3(dp.y*8.,1.,11.)));
+float rg=.003+.024*zn*(.5+.5*n3(vec3(dp.y*40.,2.,12.)))+.005*(n3(vec3(dp.y*170.,fe*60.,13.))-.5),thr=smoothstep(rg+.0012,rg-.0012,fe);
+float rb=smoothstep(.004+.005*n3(vWp*70.),.0,e2)*(.45+.55*n3(vWp*23.)),wt=max(thr,rb*.6);
+vec3 sue=vec3(.17,.125,.085)*(.7+.6*n3(vec3(vWp.xz*260.,14.)))*(.85+.3*n3(vec3(vWp.xz*40.,15.)));
+c=mix(c,sue,wt);c=mix(c,c*1.5+vec3(.018,.015,.01),smoothstep(.003,.0,abs(fe-rg))*zn*.55);
+vec2 cq=vec2(fe,.755-abs(dp.y));float s1=mix(.075,.105,step(0.,dp.y)),tr_=cq.x+cq.y+.014*(n3(vec3(dp*70.,16.))-.5)+.006*(n3(vec3(dp*330.,17.))-.5);
+float pe=smoothstep(s1+.0015,s1-.0015,tr_);vec3 sub=mix(vec3(.23,.16,.085)*(.8+.35*n3(vec3(vWp.x*9.,vWp.z*260.,18.))),vec3(.075,.045,.02),smoothstep(.42,.62,n3(vec3(vWp.xz*48.,19.))*.7+n3(vec3(vWp.xz*190.,23.))*.3));
+c=mix(c,sub*(1.-.4*smoothstep(.012,.0,s1-tr_)),pe);c=mix(c,c*1.7+vec3(.03,.025,.016),smoothstep(.0045,.0,tr_-s1)*step(s1,tr_)*.65);
+c*=1.-.75*smoothstep(.0024*(.4+.8*n3(vWp*55.)),.0,e2);
+float pxe=max(fwidth(e2),1e-4),gl=max(smoothstep(.0012+pxe,.0012-pxe,abs(e2-.013)),.85*smoothstep(.0005+pxe,.0005-pxe,abs(e2-.0195)))*min(1.,.0016/pxe);
+float kp=smoothstep(.45,.7,n3(vec3(vWp.xz*55.,20.))*.55+n3(vec3(vWp.xz*320.,21.))*.45+.3-wear*.7-thr-smoothstep(.12,.0,fe)*.3);
+c=mix(c,c*.5,gl*(1.-kp)*.85);c=mix(c,vec3(.32,.22,.075)*(.75+.5*n3(vWp*420.)),gl*kp);
+float sc=0.;for(int i=0;i<3;i++){float a=float(i)*2.1+.4,cs=cos(a),sn=sin(a);vec2 q=mat2(cs,-sn,sn,cs)*vWp.xz;float ln=n3(vec3(q.x*5.,q.y*700.,22.+float(i)));sc=max(sc,smoothstep(.9,.96,ln)*smoothstep(.55,.75,n3(vec3(q*vec2(9.,3.),25.+float(i)))));}
+sc*=(.35+.65*smoothstep(.45,.0,abs(dp.y)))*(1.-pe)*fd;c=mix(c,c*1.7+vec3(.02,.018,.012),sc*.7);
+float k=texN*desk;diffuseColor.rgb=mix(diffuseColor.rgb,c,k);ehW_=wear*k;ehP_=mix(1.,(.32+.5*wear)*(1.-.6*ink)*(1.-.85*max(wt,pe)),k);ehS_=max(wt,pe)*k;ehG_=gl*kp*k;ehP_=mix(ehP_,1.,ehG_);}
 #endif`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.58-.2*ehW_,step(.001,ehW_+1.-ehP_));')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.58-.2*ehW_,step(.001,ehW_+1.-ehP_));roughnessFactor=mix(roughnessFactor,.95,ehS_);roughnessFactor=mix(roughnessFactor,.34,ehG_);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.75,ehG_);')
     .replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse+totalSpecular*ehP_+totalEmissiveRadiance;\n#include <opaque_fragment>');
   // 안락의자 천(f): 새것처럼 하얗던 천을, 누렇게 바래고 머리·손이 닿던 등받이 윗단과 팔걸이에 때가 앉은 모습으로. 어두운 나무 다리는 그대로
   if (tex === 'f') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float afK_=0.,afD_=1.;').replace('#include <map_fragment>', `#include <map_fragment>
@@ -566,6 +589,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,c,texN);jkD_=mix(1.,.76*(1.-.38*low)*(1.-.
   // 서재 커튼(cv): 해가 드는 창 쪽 가장자리와, 주름 가운데 창을 향한 면이 바래 먼지빛 분홍갈색이 되었다. 창을 등진 면은 짙은 빨강이 남는다
   // 지하 나무통(br): 나무색으로만 칠해져 있던 테를 녹슨 쇠테로 바꾸고, 테 아래 통널에 녹물이 흘러내린 자국을 남긴다
   if (tex === 'br') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HOOP);
+  // 지하 자루 밑동(sw)과 맨 아래 자루에 찍힌 글씨(sp): 고인 물을 빨아올려 젖은 자리. 글씨도 천과 같은 만큼 어두워져 읽히는 정도는 그대로다
+  if (tex === 'sw' || tex === 'sp') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + wets(tex === 'sp'));
   if (tex === 'cv') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + CURT);
   if (tex === 'b') sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WALLP);
   // 작업실 창틀(dw, 창 둘레만): 반들반들 고르던 갈색 칠이, 잘게 금 가고 군데군데 벗겨져 잿빛 맨 나무가 드러난다(창턱과 아래 가로대일수록 심하게). 창살이 만나는 자리의 못머리에서 녹물이 아래로 흘렀다
@@ -793,6 +818,18 @@ const HOOP = `{vec2 d_=vWp.xz-vec2(-3.353,-2.122);float r_=length(d_),on_=texN*s
  diffuseColor.rgb=mix(c,hc,hm);roughnessFactor=mix(roughnessFactor,mix(.75,.95,smoothstep(.42,.62,fn)),hm);}}`;
 
 // 서재 커튼: 창(유리 z -0.95~0.55)을 사이에 두고 북쪽 폭(z -1.45~-0.95)과 남쪽 폭(z 0.55~1.04)이 걸려 있다. 가장자리 띠, 윗부분, 주름의 창 쪽 면이 바랜다
+// 지하 자루의 젖은 밑동: 물(높이 .135)에 잠긴 받침에서 천이 물을 빨아올려 바닥에서 22~30cm 높이까지 짙고 누렇게 젖었다. 젖은 선은 자루 주름을 따라 들쭉날쭉하고,
+// 그 끝에는 흙물이 말라붙은 갈색 띠와 허옇게 번진 얼룩이, 그 언저리에는 잿빛 곰팡이 점이 드문드문 핀다. 오래 잠겨 있던 맨 아래는 잿빛 앙금이 앉고, 젖은 곳은 조금 눅눅하게 번들거린다
+const wets = decal => `{float on_=texN*step(vWp.y,.5);
+ if(on_>0.){vec2 hz=vWp.xz;float y=vWp.y,fy=max(fwidth(y),1e-4);
+ float T=.215+.04*n3(vec3(hz*3.,1.))+.02*n3(vec3(hz*9.,y*5.))+.022*pow(n3(vec3(hz*24.,y*3.+2.)),3.)+.006*n3(vec3(hz*70.,y*20.));
+ float wet=smoothstep(T+.005+fy,T-.005-fy,y),sil=smoothstep(.19,.12,y)*(.6+.4*n3(vec3(hz*14.,y*30.)));
+ float tide=smoothstep(.018+fy,.0,abs(y-T+.006))*(.55+.45*n3(vec3(hz*40.,5.))),salt=smoothstep(.02,.0,abs(y-T-.016))*(.4+.6*n3(vec3(hz*60.,8.)));
+ vec3 c=diffuseColor.rgb;c=mix(c,c*vec3(.36,.29,.22)*(.8+.4*n3(vec3(hz*18.+6.,y*18.))),wet*(.84+.16*smoothstep(T-.01,T-.09,y)));
+ c=mix(c,c*vec3(.42,.33,.24),tide);c=mix(c,c*1.12+vec3(.01,.01,.009),salt*.5*(1.-wet));c=mix(c,c*.7+vec3(.018,.017,.014),sil*.6);
+` + (decal ? '' : ` float ab=y-T,md=step(-.01,ab)*smoothstep(.06,.0,ab)*smoothstep(.84,.93,n3(vWp*150.))*smoothstep(.45,.7,n3(vWp*11.));
+ c=mix(c,vec3(.24,.25,.21),md*.45);roughnessFactor=mix(roughnessFactor,.6,wet*.5*on_);
+`) + ` diffuseColor.rgb=mix(diffuseColor.rgb,c,on_);}}`;
 const CURT = `{vec3 wN_=normalize((vec4(normal,0.)*viewMatrix).xyz);float nz=step(vWp.z,-.2),sg=mix(-1.,1.,nz);
  float dl=max(mix(vWp.z-.55,-.95-vWp.z,nz),0.),face=clamp(wN_.z*sg*1.4,0.,1.);
  float stk=.7+.3*n3(vec3(vWp.z*22.,vWp.y*1.3,3.))+.12*(n3(vec3(vWp.z*60.,vWp.y*6.,5.))-.5);
@@ -820,4 +857,91 @@ function regrain(geo, S) {
     for (const i of vs) { p.fromBufferAttribute(P, i); nv.fromBufferAttribute(N, i).normalize(); U.copy(L).addScaledVector(nv, -L.dot(nv)); if (U.length() < .35) U.copy(L2).addScaledVector(nv, -L2.dot(nv)); U.normalize(); V.crossVectors(nv, U).normalize(); UV.setXY(i, p.dot(U) / S + ou, p.dot(V) / S + ov); }
   }
   UV.needsUpdate = true;
+}
+
+// 거미줄: 가구 위와 안쪽 모서리에 오래 걸려 있던 거미줄. 세 점에 매달린 얇은 막으로 만들고, 그 위에 실을 그린다
+// 가운데로 갈수록 먼지가 앉은 잿빛 막이 두껍고, 바깥으로 뻗은 가는 실은 손전등 빛을 받으면 하얗게 빛난다. 군데군데 찢어져 끊긴 실이 늘어져 있고, 바람에 아주 조금 흔들린다
+// 그림의 빨강은 실(1)과 먼지(0)를 가르고, 투명도는 그 자리를 덮은 정도다. 비스듬히 볼수록 실이 겹쳐 보여 더 뿌옇게 한다
+function makeWebs(list, touch) {
+  const own = [], group = new THREE.Group(), wt = { value: 0 }, UP = new THREE.Vector3(0, 1, 0);
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  for (const w of list) {
+    const A = new THREE.Vector3(...w.a), Bv = new THREE.Vector3(...w.b), Cv = new THREE.Vector3(...w.c);
+    const e1 = Bv.clone().sub(A), L1 = e1.length(); e1.normalize();
+    const ac = Cv.clone().sub(A), e2 = ac.clone().addScaledVector(e1, -ac.dot(e1)).normalize();
+    const p2 = [[0, 0], [L1, 0], [ac.dot(e1), ac.dot(e2)]], minx = Math.min(0, p2[2][0]), ext = Math.max(Math.max(L1, p2[2][0]) - minx, p2[2][1]);
+    const S = (w.s || 1024) >> (touch ? 1 : 0), k = S / 1024, R = rng(w.seed);
+    const px = ([x, y]) => [(x - minx) / ext * S, (1 - y / ext) * S];
+    const V = p2.map(px); let dn = [-UP.dot(e1), UP.dot(e2)]; { const l = Math.hypot(...dn); dn = l > .2 ? [dn[0] / l, dn[1] / l] : [0, 0]; }
+    const hb = w.h || [1 / 3, 1 / 3, 1 / 3], H = [V[0][0] * hb[0] + V[1][0] * hb[1] + V[2][0] * hb[2], V[0][1] * hb[0] + V[1][1] * hb[1] + V[2][1] * hb[2]];
+    const Rmax = Math.max(...V.map(v => Math.hypot(v[0] - H[0], v[1] - H[1])));
+    const per = [0, 1, 2].map(i => Math.hypot(V[(i + 1) % 3][0] - V[i][0], V[(i + 1) % 3][1] - V[i][1])), PT = per[0] + per[1] + per[2];
+    const edge = t => { let d = (((t % 1) + 1) % 1) * PT, i = 0; while (i < 2 && d > per[i]) d -= per[i++]; const f = d / per[i], a = V[i], b = V[(i + 1) % 3]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    const holes = Array.from({ length: w.holes ?? 3 }, () => { const r = Math.sqrt(R()) * Rmax * .8, a = R() * 6.283; return [H[0] + Math.cos(a) * r, H[1] + Math.sin(a) * r, (20 + R() * 55) * k]; });
+    const inHole = (x, y) => holes.some(([hx, hy, hr]) => (x - hx) ** 2 + (y - hy) ** 2 < hr * hr);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); g.lineCap = 'round';
+    // 표면에 붙은 변(att)은 곧게, 허공에 걸린 변은 실이 처지듯 안쪽으로 휘어 들어간 곡선으로 막을 끝낸다
+    const att = w.att || [1, 1, 1], E = [0, 1, 2].map(i => { const a = V[i], b = V[(i + 1) % 3], nx = a[1] - b[1], ny = b[0] - a[0], l = Math.hypot(nx, ny), o = V[(i + 2) % 3], sg = Math.sign((o[0] - a[0]) * nx + (o[1] - a[1]) * ny); return [nx / l * sg, ny / l * sg, a, b, l, att[i] ? 0 : (w.bow ?? .14) * l]; });
+    const outline = f => { g.beginPath(); g.moveTo(...V[0]); for (const [nx, ny, a, b, l, bw] of E) { if (!bw) g.lineTo(...b); else g.quadraticCurveTo((a[0] + b[0]) / 2 + nx * 2 * bw * f, (a[1] + b[1]) / 2 + ny * 2 * bw * f, ...b); } g.closePath(); };
+    g.save(); outline(1); g.clip();
+    // 실 한 가닥: 느슨하게 처지고 조금 구불거린다
+    const line = (p, q, sag, wd, al, silk) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / (L || 1), uy = (q[1] - p[1]) / (L || 1), w1 = (R() - .5) * .08 * L, w2 = (R() - .5) * .08 * L, sx = dn[0] * sag * L * 1.3, sy = dn[1] * sag * L * 1.3;
+      g.strokeStyle = silk ? `rgba(255,255,255,${al})` : `rgba(0,0,0,${al})`; g.lineWidth = wd * k; g.beginPath(); g.moveTo(...p); g.bezierCurveTo(p[0] + ux * L * .33 - uy * w1 + sx, p[1] + uy * L * .33 + ux * w1 + sy, p[0] + ux * L * .67 - uy * w2 + sx, p[1] + uy * L * .67 + ux * w2 + sy, ...q); g.stroke(); return [(p[0] + q[0]) / 2 + sx * .75, (p[1] + q[1]) / 2 + sy * .75]; };
+    const dust = w.dust ?? 1, dense = w.dense ?? 1, sd = w.seed * 17.3;
+    // 먼지 앉은 막: 가운데가 두텁고, 구멍이 나 있으며, 실 가닥 결이 보이고, 아래로 처진 주름이 진다 (절반 크기로 만들어 늘려 붙인다)
+    { const hv = (x, y) => { const t = Math.sin(x * 127.1 + y * 311.7 + sd) * 43758.5453; return t - Math.floor(t); };
+      const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); const a = hv(ix, iy), b = hv(ix + 1, iy), c = hv(ix, iy + 1), d = hv(ix + 1, iy + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+      const fbm = (x, y) => .5 * vn(x, y) + .3 * vn(x * 2.1 + 5.2, y * 2.1 + 1.3) + .2 * vn(x * 4.3 + 9.1, y * 4.3 + 7.7);
+      const SS = S >> 1, c2 = document.createElement('canvas'); c2.width = c2.height = SS; const g2 = c2.getContext('2d'), im = g2.createImageData(SS, SS), D = im.data;
+      for (let py = 0; py < SS; py++) for (let qx = 0; qx < SS; qx++) {
+        const x = (qx + .5) * S / SS, y = (py + .5) * S / SS; let e = 1e9, fr = 1;
+        for (const [nx, ny, a, b, l, bw] of E) { const d = (x - a[0]) * nx + (y - a[1]) * ny; if (bw) { const t = Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (l * l))), c = 4 * t * (1 - t) * bw; fr *= Math.min(1, Math.max(0, (d - c) / (.22 * l + 1))) ** .6; } else e = Math.min(e, d); }
+        if (fr <= 0 || e < 0) continue;
+        const dx = x - H[0], dy = y - H[1], r = Math.hypot(dx, dy) / Rmax, ph = Math.atan2(dy, dx), u = x / S, v = y / S;
+        const base = (Math.pow(Math.max(0, 1 - r / .95), 1.3) + .35 * Math.max(0, 1 - e / (22 * k)) * (.4 + .6 * vn(u * 30, v * 30))) * fr;
+        const bl = Math.min(1, Math.max(0, (fbm(u * 3.5 + 3, v * 3.5) - .3) / .28)) * (.6 + .6 * vn(u * 9 + 2, v * 9));
+        const wr = r + .05 * fbm(u * 6, v * 6), fib = Math.max(Math.pow(vn(wr * 70, ph * 3 + 2), 3), .8 * Math.pow(vn(r * 6 + 4, ph * 45), 4), .6 * Math.pow(vn(u * 160 + 8 * fbm(u * 8, v * 8), v * 12), 3));
+        const fo = .7 + .3 * Math.sin((dx * dn[0] + dy * dn[1]) / S * 55 + 7 * fbm(u * 4 + 1, v * 4));
+        const al = Math.min(1, base * bl * (.35 + .9 * fib) * fo * 2.4) * .8 * dust * (inHole(x, y) ? .15 : 1);
+        const o = (py * SS + qx) * 4; D[o] = 30; D[o + 1] = D[o + 2] = 0; D[o + 3] = al * 255;
+      }
+      g2.putImageData(im, 0, 0); g.drawImage(c2, 0, 0, S, S); }
+    // 엉킨 실: 가운데에서 가장자리로 뻗은 버팀줄과 제멋대로 건너간 실
+    const tri = () => { let a = R(), b = R(); if (a + b > 1) { a = 1 - a; b = 1 - b; } return [V[0][0] + (V[1][0] - V[0][0]) * a + (V[2][0] - V[0][0]) * b, V[0][1] + (V[1][1] - V[0][1]) * a + (V[2][1] - V[0][1]) * b]; };
+    const near = f => { const p = tri(); return [H[0] + (p[0] - H[0]) * f, H[1] + (p[1] - H[1]) * f]; }, strands = [];
+    for (let v = 0; v < 3; v++) for (let i = 0, n = 1 + Math.floor(R() * 2); i < n; i++) { const p = near(.4), q = [V[v][0] + (R() - .5) * 6 * k, V[v][1] + (R() - .5) * 6 * k]; line(p, q, .03 + R() * .08, 1 + R() * .5, .3 + R() * .25, true); strands.push([p, q]); }
+    for (const [nx, ny, a, b, l, bw] of E) if (bw) for (let i = 0, n = 2 + Math.floor(R() * 3); i < n; i++) { const f = .75 + R() * .6, t0 = R() * .15, t1 = 1 - R() * .15, p = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]; g.strokeStyle = `rgba(255,255,255,${.35 + R() * .3})`; g.lineWidth = (.8 + R() * .5) * k; g.beginPath(); g.moveTo(...p); g.quadraticCurveTo((p[0] + q[0]) / 2 + nx * 2 * bw * f * (t1 - t0), (p[1] + q[1]) / 2 + ny * 2 * bw * f * (t1 - t0), ...q); g.stroke(); }
+    for (let i = 0, n = 6 + Math.floor(R() * 4); i < n; i++) { const p = near(.35), q = edge(R()); line(p, q, .05 + R() * .12, .8 + R() * .4, .18 + R() * .2, true); strands.push([p, q]); }
+    for (let i = 0, n = (18 + R() * 12) * dense; i < n; i++) { const p = near(R() < .6 ? .6 : 1), a = R() * 6.283, L = (.15 + R() * .5) * Rmax, q = [p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L]; if (inHole((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue; line(p, q, .04 + R() * .16, .6 + R() * .5, .14 + R() * .24, true); strands.push([p, q]); }
+    for (let i = 0, n = 70 * dust; i < n; i++) { const [p, q] = strands[Math.floor(R() * strands.length)], t = R(); g.fillStyle = `rgba(0,0,0,${.2 + R() * .35})`; g.beginPath(); g.ellipse(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, (1 + R() * 3) * k, (1 + R() * 1.5) * k, Math.atan2(q[1] - p[1], q[0] - p[0]), 0, 6.283); g.fill(); }
+    g.restore(); g.beginPath(); g.moveTo(...V[0]); g.lineTo(...V[1]); g.lineTo(...V[2]); g.closePath(); g.clip();
+    // 먼지 덩이가 맺힌 채 늘어진 끊긴 실 (막 아래 빈 곳까지 늘어진다)
+    for (let i = 0, n = w.hang ?? 4; i < n; i++) {
+      const p = near(.6), L = (.15 + R() * .3) * Rmax, sx = (R() - .5) * .5, q = [p[0] + (dn[0] + dn[1] * sx) * L, p[1] + (dn[1] - dn[0] * sx) * L], o1 = (R() - .5) * .35 * L, o2 = (R() - .5) * .35 * L;
+      const c = [(p[0] + q[0]) / 2 + dn[1] * o1, (p[1] + q[1]) / 2 - dn[0] * o1];
+      g.strokeStyle = `rgba(255,255,255,${.3 + R() * .2})`; g.lineWidth = (.8 + R() * .4) * k; g.beginPath(); g.moveTo(...p); g.bezierCurveTo(p[0] * .67 + q[0] * .33 + dn[1] * o1, p[1] * .67 + q[1] * .33 - dn[0] * o1, p[0] * .33 + q[0] * .67 + dn[1] * o2, p[1] * .33 + q[1] * .67 - dn[0] * o2, ...q); g.stroke();
+      for (let j = 0; j < 5; j++) { const t = R(), x = (1 - t) * (1 - t) * p[0] + 2 * (1 - t) * t * c[0] + t * t * q[0], y = (1 - t) * (1 - t) * p[1] + 2 * (1 - t) * t * c[1] + t * t * q[1]; g.fillStyle = `rgba(0,0,0,${.35 + R() * .3})`; g.beginPath(); g.ellipse(x, y, (1 + R() * 2) * k, (1.5 + R() * 3) * k, Math.atan2(dn[1], dn[0]), 0, 6.283); g.fill(); }
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.ellipse(q[0], q[1], (2 + R() * 3) * k, (3 + R() * 4) * k, Math.atan2(dn[1], dn[0]), 0, 6.283); g.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; own.push(tex);
+    // 막: 세 점 사이를 잘게 나누고, 가운데를 모서리 쪽이나 아래로 늘어뜨린다
+    const N = 12, pos = [], uv = [], sw = [], idx = [], id = (i, j) => i * (N + 1) - (i * (i - 1)) / 2 + j, cen = A.clone().add(Bv).add(Cv).divideScalar(3);
+    const pull = w.to ? new THREE.Vector3(...w.to).sub(cen).normalize() : UP.clone().negate();
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
+      const l1 = i / N, l2 = j / N, l0 = 1 - l1 - l2, b = 27 * l0 * l1 * l2, P = A.clone().addScaledVector(Bv.clone().sub(A), l1).addScaledVector(Cv.clone().sub(A), l2);
+      const lx = L1 * l1 + p2[2][0] * l2, ly = p2[2][1] * l2; P.addScaledVector(pull, (w.pl ?? .03) * b); pos.push(P.x, P.y, P.z); uv.push((lx - minx) / ext, ly / ext); sw.push(b);
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { idx.push(id(i, j), id(i + 1, j), id(i, j + 1)); if (j < N - i - 1) idx.push(id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('sw', new THREE.Float32BufferAttribute(sw, 1)); geo.setIndex(idx); geo.computeVertexNormals(); own.push(geo);
+    const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .8, metalness: 0, envMapIntensity: w.env ?? .7 }); own.push(m);
+    m.onBeforeCompile = sh => {
+      sh.uniforms.texN = TEXN; sh.uniforms.wt = wt;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sw;uniform float wt;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=normal*sw*(.004*sin(wt*1.3+position.x*9.+position.z*7.)+.0025*sin(wt*2.9+position.y*13.));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float texN;float wS_=0.;').replace('#include <map_fragment>', `vec4 w_=texture2D(map,vMapUv);wS_=w_.r;diffuseColor.rgb=mix(vec3(.36,.34,.31),vec3(.8,.79,.76),wS_);
+float nv_=abs(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.a=clamp(1.-pow(max(1.-w_.a,0.),1./max(nv_,.2)),0.,.95)*texN;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.95,.45,wS_);');
+    };
+    m.customProgramCacheKey = () => 'web';
+    const o = new THREE.Mesh(geo, m); o.renderOrder = 2; o.receiveShadow = true; o.name = 'cobweb'; group.add(o);
+  }
+  return { group, wt, own };
 }
